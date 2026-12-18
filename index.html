@@ -113,7 +113,13 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;font-weight:600}
 .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
-.tabs.sub{padding:0 14px 10px}
+.tabs.sub{display:none!important}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:12px 14px}
+.tile{border:1px solid var(--line);background:var(--card);border-radius:14px;padding:10px 4px;min-height:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;font-weight:600;font-size:13px;line-height:1.15;cursor:pointer}
+.tile b{font-size:26px;line-height:1}
+.tile:active{background:var(--acc);color:#fff}
+.backbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card);font-weight:700}
+.backbar button{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 14px;font-weight:700}
 .tabs.sub button{padding:7px 13px;font-size:14px;font-weight:600;background:transparent}
 .tabs.sub button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .search{padding:0 14px 6px}
@@ -295,16 +301,23 @@ function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.a
   u.append(el("button",{class:state.sec===-1?"on":"",text:"All",onclick:()=>go(-1)}));
   MENU[state.cat].secs.forEach((s,i)=>u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
   const on=u.querySelector(".on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
+function secIcon(t){t=t.toLowerCase();const m=[["signature","🍹"],["classic cocktail","🍸"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
 function renderMenu(){
   const list=$("menuList");list.textContent="";
   const q=state.q.trim().toLowerCase();
   const cats=q?MENU:[MENU[state.cat]];
   let n=0;
+  if(!q&&state.sec<0){
+    const g=el("div",{class:"tiles"});
+    MENU[state.cat].secs.forEach((sc,i)=>{const cnt=sc.items.reduce((a,it)=>a+qtyOf(it[0]),0);
+      g.append(el("div",{class:"tile",onclick:()=>{state.sec=i;renderMenu();window.scrollTo(0,0)}},el("b",{text:secIcon(sc.t)}),el("span",{text:sc.t.replace(/ \(.*\)$/,"")+(cnt?"  ("+cnt+")":"")})))});
+    list.append(g);return}
+  if(!q&&state.sec>=0)list.append(el("div",{class:"backbar"},el("button",{text:"← Back",onclick:()=>{state.sec=-1;renderMenu();window.scrollTo(0,0)}}),el("span",{text:MENU[state.cat].secs[state.sec].t.replace(/ \(.*\)$/,"")})));
   for(const c of cats){for(const [si,s] of c.secs.entries()){
     if(!q&&state.sec>=0&&si!==state.sec)continue;
     const items=s.items.filter(it=>!q||it[0].toLowerCase().includes(q)||s.t.toLowerCase().includes(q));
     if(!items.length)continue;
-    list.append(el("div",{class:"sec",text:q?c.name+" · "+s.t:s.t}));
+    if(q)list.append(el("div",{class:"sec",text:c.name+" · "+s.t}));
     for(const it of items){n++;
       const price=it[1]!=null?fmt(it[1]):(it[2]?"from "+fmt(Math.min(...it[2].map(v=>v[1]).filter(x=>x!=null))):"price ?");
       const qn=qtyOf(it[0]);
