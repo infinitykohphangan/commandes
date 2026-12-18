@@ -40,6 +40,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 </header>
 <div id="banner"></div>
 <div id="ready"></div>
+<div id="snd" style="display:none;background:#f59e0b;color:#1d1d1b;padding:10px 14px;font-weight:700;font-size:15px">🔇 Tap anywhere on the screen to turn the sound on</div>
 <style>
 .hbtn{border:1px solid #555;background:none;color:var(--hdrink);border-radius:8px;padding:6px 10px;font-size:13px}
 #ready{position:sticky;top:50px;z-index:30}
@@ -171,7 +172,7 @@ h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 <section id="cashier">
   <div class="bar">
     <div class="st" id="cStatus">Connecting…</div>
-    <button id="btnSound">🔔 Sound off</button>
+    <button id="btnSound">🔔 Sound on</button>
   </div>
   <div class="grid" id="newList"></div>
   <h2 class="sub" id="hPrep">In preparation</h2>
@@ -354,9 +355,9 @@ async function sendOrder(sh){
 function alert2(msg){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},3500)}
 
 /* ---------- cashier ---------- */
-let orders=[],firstSnap=true,soundOn=false,actx=null,freshIds=new Set();
-function beep(){if(!soundOn||!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}catch(e){}}
-$("btnSound").addEventListener("click",()=>{soundOn=!soundOn;if(soundOn){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}beep()}$("btnSound").classList.toggle("on",soundOn);$("btnSound").textContent=soundOn?"🔔 Sound on":"🔔 Sound off"});
+let orders=[],firstSnap=true,soundOn=true,freshIds=new Set();
+function beep(){if(soundOn)loud("new")}
+$("btnSound").addEventListener("click",()=>{soundOn=!soundOn;ensureAudio();if(soundOn)beep();$("btnSound").classList.toggle("on",soundOn);$("btnSound").textContent=soundOn?"🔔 Sound on":"🔔 Sound off"});$("btnSound").classList.add("on");$("btnSound").textContent="🔔 Sound on"
 function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago"}
 function orderCard(o){
   const d=o.data;const done=d.status==="served";
@@ -399,15 +400,28 @@ setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000
 const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,items:r.items,total:r.total}});
 let pollT=null,chan=null,alerted=new Set(),audioCtx=null;
 function ensureAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch(e){}}
-addEventListener("pointerdown",ensureAudio,{once:true});
-function bell(){if(!audioCtx)return;[0,.35,.7].forEach(t=>{try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=1046;g.gain.setValueAtTime(.3,audioCtx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+t+.3);o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.32)}catch(e){}});try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
+addEventListener("pointerdown",()=>{ensureAudio();setTimeout(checkReady,50)});
+function tone(f,t,d,type){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),c=audioCtx.createDynamicsCompressor();o.type=type||"square";o.frequency.value=f;const T=audioCtx.currentTime+t;g.gain.setValueAtTime(1,T);g.gain.setValueAtTime(1,T+d*.8);g.gain.linearRampToValueAtTime(0,T+d);o.connect(g);g.connect(c);c.connect(audioCtx.destination);o.start(T);o.stop(T+d+.02)}
+function loud(kind){
+  if(!audioCtx)return;
+  try{
+    if(kind==="ready"){for(let i=0;i<4;i++){tone(1318,i*.5,.2);tone(1760,i*.5+.22,.2)}}
+    else{for(let i=0;i<3;i++){tone(880,i*.45,.22);tone(660,i*.45+.2,.22)}}
+  }catch(e){}
+  try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
+}
+function bell(){loud("ready")}
+let lastRing=0;
 function checkReady(){
-  const box=$("ready");box.textContent="";if(!state.me)return;
-  const mine=orders.filter(o=>o.data.status==="ready"&&o.data.serverId===state.me.id);
+  const box=$("ready");box.textContent="";
+  const snd=$("snd");snd.style.display=(!audioCtx||audioCtx.state!=="running")?"block":"none";
+  if(!state.me)return;
+  const rdy=orders.filter(o=>o.data.status==="ready");
   let fresh=false;
-  mine.forEach(o=>{if(!alerted.has(o.id)){alerted.add(o.id);fresh=true}
-    box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+o.data.table+" is READY – pick up"}),el("button",{text:"Got it",onclick:()=>setStatus(o.id,"served")})))});
-  if(fresh)bell();
+  rdy.forEach(o=>{if(!alerted.has(o.id)){alerted.add(o.id);fresh=true}
+    if(state.mode!=="cashier")box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+o.data.table+" is READY – who can pick up?"}),el("button",{text:"I take it",onclick:()=>setStatus(o.id,"served")})))});
+  if(state.mode==="cashier")return;
+  if(rdy.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
 }
 async function pull(){
   const {data,error}=await SUPA.from("food_orders").select("*").order("created_at",{ascending:false}).limit(150);
