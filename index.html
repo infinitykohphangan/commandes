@@ -349,7 +349,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-18-10",LATE_MIN=15;
+const VER="2026-12-18-11",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -486,6 +486,9 @@ async function flushQ(){
   qBanner();pull();
 }
 setInterval(flushQ,5000);window.addEventListener("online",flushQ);setTimeout(()=>{qBanner();flushQ()},1500);
+let wl=null;
+async function keepAwake(){try{if(!navigator.wakeLock||document.visibilityState!=="visible"||(wl&&!wl.released))return;wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>{wl=null})}catch(e){}}
+document.addEventListener("visibilitychange",keepAwake);document.addEventListener("pointerdown",keepAwake);setInterval(keepAwake,30000);setTimeout(keepAwake,1000);
 function alert2(msg){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},3500)}
 
 /* ---------- cashier ---------- */
