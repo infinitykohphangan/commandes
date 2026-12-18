@@ -227,6 +227,17 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .bd.void{background:var(--bad);color:#fff}
 li.vd,.ir.vd .tx{text-decoration:line-through;color:var(--mute)}
 .ord.late{border-left-color:var(--bad);background:#fef2f2}
+.ord li{border-radius:8px;padding:5px 8px;margin:3px 0}
+.ord li.s-new{background:#fef3c7;color:#78350f}
+.ord li.s-ready{background:#16a34a;color:#fff;font-weight:800}
+.ord li.s-ready .pr{color:#fff}
+.ord li.s-picked{background:#dbeafe;color:#1e3a8a;opacity:.75}
+.ord li.s-picked .pr{color:#1e3a8a}
+.ord .bd.new{background:#f59e0b;color:#fff}
+.ord .bd.ready{background:#fff;color:#15803d}
+.ord .bd.picked{background:#1d4ed8;color:#fff}
+.legend{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;font-size:12px;font-weight:800}
+.legend span{border-radius:6px;padding:3px 8px}
 .mt.lt{color:var(--bad);font-weight:800}
 #ovOrders .sheet,#ovSold .sheet{max-height:88vh;overflow:auto}
 .oo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
@@ -246,12 +257,13 @@ h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--
   </div>
   <div class="stn" id="stnTabs"></div>
   <div class="stn c2" id="catTabs"></div>
+  <div class="legend" id="legend"><span style="background:#fef3c7;color:#78350f">⏳ WAIT = being prepared</span><span style="background:#16a34a;color:#fff">READY = to pick up</span><span style="background:#dbeafe;color:#1e3a8a">GONE ✔ = already served</span><span style="background:#dc2626;color:#fff">CANCELLED</span></div>
   <div class="grid" id="newList"></div>
   <h2 class="sub" id="hPrep">In preparation</h2>
   <div class="grid" id="prepList"></div>
   <h2 class="sub" id="hReady">Ready – waiting for waiter</h2>
   <div class="grid" id="readyList"></div>
-  <h2 class="sub" id="hDone">Picked up (last 10)</h2>
+  <h2 class="sub" id="hDone">Already gone (last 40)</h2>
   <div class="grid" id="doneList"></div>
 </section>
 
@@ -337,7 +349,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-18-8",LATE_MIN=15;
+const VER="2026-12-18-10",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -447,17 +459,33 @@ async function sendOrder(sh){
   if(!state.me||!state.me.active){alert2("Account not active yet.");return}
   if(state.sending||!state.cart.length)return;
   state.sending=true;
-  const row={table_no:table,server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
+  const row={id:(crypto.randomUUID?crypto.randomUUID():"o"+Date.now()+Math.random().toString(16).slice(2)),created_at:new Date().toISOString(),table_no:table,server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
     items:state.cart.map(l=>({name:lineLabel(l),qty:l.qty,price:l.price==null?null:l.price,note:l.note||"",dest:l.dest,cat:l.cat})),
     total:cartTotal()};
   try{
-    const {error}=await SUPA.from("food_orders").insert(row);if(error)throw error;
+    let queued=false;
+    try{const {error}=await SUPA.from("food_orders").insert(row);if(error)throw error}
+    catch(e){if(e&&e.code&&e.code!=="23505")throw e;if(!(e&&e.code==="23505")){const q=getQ();q.push(row);setQ(q);queued=true}}
     state.cart=[];sh._onote="";closeOv("ovCart");updateCartBar();renderMenu();
     $("inTable").value="";store.set("inf_table","");
-    const s=$("sent");s.classList.add("show");setTimeout(()=>s.classList.remove("show"),1800);
+    const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓";s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
+    qBanner();
   }catch(e){alert2("Could not send ("+(e&&(e.message||e.code)||"error")+"). Try again.")}
   state.sending=false;
 }
+function getQ(){try{return JSON.parse(store.get("inf_q")||"[]")}catch(e){return[]}}
+function setQ(q){store.set("inf_q",JSON.stringify(q))}
+function qBanner(){const n=getQ().length;if(n)banner("📶 "+n+" order"+(n>1?"s":"")+" waiting for network – kept safely on this phone");else if($("banner").textContent.indexOf("📶")===0)banner("")}
+let flushing=false;
+async function flushQ(){
+  if(flushing)return;let q=getQ();if(!q.length)return;flushing=true;
+  try{for(const row of q.slice()){
+    try{const {error}=await SUPA.from("food_orders").insert(row);if(error&&error.code!=="23505")throw error}catch(e){break}
+    setQ(getQ().filter(r=>r.id!==row.id));
+  }}finally{flushing=false}
+  qBanner();pull();
+}
+setInterval(flushQ,5000);window.addEventListener("online",flushQ);setTimeout(()=>{qBanner();flushQ()},1500);
 function alert2(msg){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},3500)}
 
 /* ---------- cashier ---------- */
@@ -506,7 +534,7 @@ function orderCard(o){
   for(const dest of ["Kitchen","Bar"]){
     const its=items.map((i,ix)=>({i,ix})).filter(x=>x.i.dest===dest);if(!its.length)continue;
     card.append(el("h4",{text:dest}));
-    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:st==="void"?"vd":""},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),st!=="new"?el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":"PICKED"}):null,i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
+    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔":"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
     card.append(ul);
   }
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
@@ -538,7 +566,7 @@ function renderCashier(){
   const news=by("new").sort((a,b)=>a.data.createdAt-b.data.createdAt);
   const prep=by("done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
   const rdy=by("ready").sort((a,b)=>a.data.createdAt-b.data.createdAt);
-  const served=by("served").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,10);
+  const served=by("served").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,40);
   if(!news.length)lists.new.append(el("div",{class:"empty",text:"No new orders"}));
   news.forEach(o=>lists.new.append(orderCard(o)));
   prep.forEach(o=>lists.done.append(orderCard(o)));
@@ -583,7 +611,8 @@ function checkReady(){
 }
 async function pull(){
   const {data,error}=await SUPA.from("food_orders").select("*").order("created_at",{ascending:false}).limit(150);
-  if(error){$("cStatus").textContent="Connection problem";return}
+  if(error){$("cStatus").textContent="Connection problem – showing last known orders";return}
+  try{store.set("inf_cache",JSON.stringify(data.slice(0,60)))}catch(e){}
   const next=data.map(toOrder);
   if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
     if(gone.length&&state.mode==="cashier"){alert2(gone.join(" · "));loud("new")}}
@@ -598,6 +627,7 @@ function subscribe(){
 }
 /* ---------- init ---------- */
 $("inTable").value=store.get("inf_table");
+try{orders=JSON.parse(store.get("inf_cache")||"[]").map(toOrder)}catch(e){}
 $("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
 $("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 renderTabs();renderMenu();
@@ -844,7 +874,11 @@ function drawOrders(){
   sh.append(el("h2",{text:"Orders (last 8 hours)"}));
   const cut=Date.now()-8*3600e3;
   const list=orders.filter(o=>o.data.createdAt>=cut).sort((a,b)=>b.data.createdAt-a.data.createdAt);
-  if(!list.length)sh.append(el("div",{class:"empty",text:"No recent orders"}));
+  getQ().slice().reverse().forEach(r=>{
+    const c=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+r.table_no}),el("small",{text:"⏳ NOT SENT YET · "+hm(new Date(r.created_at).getTime())})));
+    (r.items||[]).forEach(it=>c.append(el("div",{class:"l"},el("span",{class:"x",text:it.qty+"× "+it.name}))));
+    sh.append(c)});
+  if(!list.length&&!getQ().length)sh.append(el("div",{class:"empty",text:"No recent orders"}));
   list.forEach(o=>{
     const items=Array.isArray(o.data.items)?o.data.items:[];
     const card=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+o.data.table}),el("small",{text:(o.data.server||"")+" · "+hm(o.data.createdAt)})));
