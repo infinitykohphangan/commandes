@@ -257,7 +257,7 @@ const MENU=[
  {t:"Tempura rolls & specials",items:[["#44 Tempura roll salmon, cheese, avocado",320],["#45 Tempura roll crab, cheese, avocado",350],["#66 Tempura roll salmon, crab, avocado, spicy",350],["#49 Crispy shrimp tempura, salmon, thai mango",350]]},
  {t:"Sashimi, soup, salads",items:[["#34s Sashimi salmon",150],["#34t Sashimi tuna",180],["#34u Sashimi unagi",200],["#43 Chuka salad, sesame sauce",150],["#48 Miso soup",null,[["Tofu",150],["Shrimp",180],["Salmon",190]]],["#91 Edamame",160],["#92 Spicy edamame",160],["#93 Cucumber, seaweed, sesame",160]]},
  {t:"Bowls & chef special",items:[["#94 Bowl tuna, sesame oil",350],["#95 Bowl salmon, soya",350],["#96 Bowl tuna, soya",350],["#97 Bowl salmon, tuna",350],["#98 Sushi donut",270],["#99 Sushi burger",350],["#101 Tartare mix",350],["#102 Tataki salmon",350]]},
- {t:"Spring rolls (price to check)",items:[["Spring roll avocado, cheese, lettuce",null],["Spring roll avocado, crab, spicy sauce",null],["Spring roll cucumber, cheese, lettuce",null],["Spring roll shrimp, avocado, lettuce",null],["Spring roll shrimp, tobiko, spicy sauce",null],["Spring roll salmon tempura, avocado, tobiko",null],["Spring roll salmon, avocado, lettuce",null],["Spring roll salmon, lettuce",null],["Spring roll salmon, avocado, spicy sauce",null],["Spring roll tuna, avocado, lettuce",null],["Spring roll tuna, cucumber, avocado",null],["Spring roll tuna, avocado, spicy sauce",null],["Spring roll shrimp, lettuce, peanuts",null]]},
+ {t:"Spring rolls",items:[["#76 Spring roll avocado, cheese, lettuce",200],["#77 Spring roll avocado, crab, spicy sauce",260],["#78 Spring roll cucumber, cheese, lettuce",100],["#79 Spring roll shrimp, avocado, lettuce",240],["#80 Spring roll shrimp, tobiko, spicy sauce, lettuce",220],["#81 Spring roll salmon tempura, avocado, tobiko",250],["#82 Spring roll salmon, avocado, lettuce",250],["#83 Spring roll salmon, lettuce",250],["#84 Spring roll salmon, avocado, spicy sauce, tobiko",260],["#85 Spring roll tuna, avocado, lettuce",260],["#86 Spring roll tuna can, avocado, lettuce",220],["#87 Spring roll tuna, avocado, spicy sauce, tobiko",260],["#89 Spring roll shrimp, lettuce, peanuts",250],["#90 Spring roll tobiko, avocado, tartare tuna, spring onion",270]]},
  {t:"Sets (price to check)",items:[["#72 Eden set",null],["#73 Godzilla set",null],["#100 Unagi set",null],["#68 Salmon set",null],["#70 Full moon set",null],["#71 Infinity set",null]]}
 ]},
 {id:"drinks",name:"Drinks",dest:"Bar",secs:[
@@ -292,7 +292,8 @@ sc.secs.forEach(sec=>{
   if(!its.length||!its.every(num)){out.push(sec);return}
   its.sort((x,y)=>{const a=num(x),b=num(y);return a[0]-b[0]||a[1].localeCompare(b[1])});
   const base=sec.t.replace(/ \(.*\)$/,"");
-  for(let i=0;i<its.length;i+=12){const ch=its.slice(i,i+12);
+  const step=its.length<=15?99:12;
+  for(let i=0;i<its.length;i+=step){const ch=its.slice(i,i+step);
     out.push({t:base+" #"+num(ch[0])[0]+"–"+num(ch[ch.length-1])[0],items:ch})}
 });
 sc.secs=out})();
