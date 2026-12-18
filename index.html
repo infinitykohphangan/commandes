@@ -567,7 +567,21 @@ async function openAdmin(){
     const b=el("button",{class:r.active?"act":"",text:r.active?"Active ✔":"Activate",onclick:async()=>{
       if(r.id===state.me.id)return;
       await SUPA.from("staff").update({active:!r.active}).eq("id",r.id);openAdmin()}});
-    L.append(el("div",{class:"row"},el("b",{text:r.name}),el("small",{text:r.is_admin?"manager":""}),b));
+    const row=el("div",{class:"row",style:"flex-wrap:wrap"},el("b",{text:r.name}),el("small",{text:r.is_admin?"manager":""}),b);
+    if(r.id!==state.me.id){
+      const rp=el("button",{text:"Reset password"});
+      const box=el("div",{style:"display:none;width:100%;gap:8px;margin-top:6px"});
+      const inp=el("input",{placeholder:"New password (min 6)",style:"flex:1;padding:10px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:var(--card);color:var(--ink)"});
+      const msg=el("div",{style:"width:100%;font-size:14px;margin-top:6px"});
+      const sv=el("button",{class:"act",text:"Save",onclick:async()=>{
+        const v=inp.value.trim();if(v.length<6){msg.style.color="var(--bad)";msg.textContent="At least 6 characters.";return}
+        sv.disabled=true;const {error}=await SUPA.rpc("admin_reset_password",{p_staff:r.id,p_password:v});sv.disabled=false;
+        if(error){msg.style.color="var(--bad)";msg.textContent="Failed: "+error.message;return}
+        msg.style.color="var(--acc)";msg.textContent="✔ Done. Tell "+r.name+" the new password: "+v;inp.value=""}});
+      box.append(inp,sv);rp.onclick=()=>{box.style.display=box.style.display==="none"?"flex":"none"};
+      row.append(rp,box,msg);
+    }
+    L.append(row);
   });
 }
 async function hours(){
