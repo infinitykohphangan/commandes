@@ -438,13 +438,16 @@ function loud(kind){
 function bell(){loud("ready")}
 let lastRing=0;
 function checkReady(){
-  const box=$("ready");box.textContent="";
+  const box=$("ready");
   const snd=$("snd");snd.style.display=(!audioCtx||audioCtx.state!=="running")?"block":"none";
-  if(!state.me)return;
+  if(!state.me){box.textContent="";box.dataset.k="";return}
   const rdy=orders.filter(o=>o.data.status==="ready");
+  const key=(state.mode==="cashier"?"c":"w")+rdy.map(o=>o.id).join(",");
+  const redraw=box.dataset.k!==key;
+  if(redraw){box.textContent="";box.dataset.k=key}
   let fresh=false;
   rdy.forEach(o=>{if(!alerted.has(o.id)){alerted.add(o.id);fresh=true}
-    if(state.mode!=="cashier")box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+o.data.table+" is READY – who can pick up?"}),el("button",{text:"I take it",onclick:()=>setStatus(o.id,"served")})))});
+    if(redraw&&state.mode!=="cashier")box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+o.data.table+" is READY – who can pick up?"}),el("button",{text:"I take it",onclick:()=>setStatus(o.id,"served")})))});
   if(state.mode==="cashier")return;
   if(rdy.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
 }
