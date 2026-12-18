@@ -97,8 +97,9 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <button class="big" id="shStart">▶ Start my shift</button><div id="shMsg" style="color:var(--bad);margin-top:12px"></div>
 <button class="alt" id="shAdmin" style="display:none">Open manager screen</button><button class="alt" id="shOut">Log out</button></div></div>
 <div id="admin"><div class="bar"><div class="st"><b>Manager</b></div><button id="adClose">Close</button></div>
-<div class="tabs2"><button id="tabAcc" class="act">Accounts</button><button id="tabHrs">Hours</button></div>
+<div class="tabs2"><button id="tabAcc" class="act">Accounts</button><button id="tabHrs">Hours</button><button id="tabSal">Sales</button></div>
 <div id="adList"></div>
+<div id="adSales" style="display:none"><div class="bar"><input id="adDay" type="date"><button id="adSalCsv">Download CSV</button></div><div class="st" style="margin:0 0 8px;color:var(--mute);font-size:13px">Day = 5:00 am to 5:00 am (Bangkok). Only orders sent through the app.</div><div id="adSalList"></div></div>
 <div id="adHours" style="display:none"><div class="bar"><input id="adMonth" type="month"><button id="adCsv">Download CSV</button></div><div id="adHoursList"></div></div></div>
 
 
@@ -654,15 +655,17 @@ $("btnShift").onclick=async()=>{
 let adTab="acc";
 $("tabAcc").onclick=()=>{adTab="acc";openAdmin()};
 $("tabHrs").onclick=()=>{adTab="hrs";openAdmin()};
+$("tabSal").onclick=()=>{adTab="sal";openAdmin()};
 setInterval(async()=>{const d=x=>bkk(x,{day:"2-digit",month:"2-digit"});if(state.shift&&d(state.shift.started_at)!==d(Date.now())){await loadShift();gate()}},60000);
 $("adMonth").value=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Bangkok"}).slice(0,7);
 $("adMonth").onchange=()=>hours();
 let lastRows=[];
 async function openAdmin(){
   $("admin").classList.add("show");
-  $("tabAcc").classList.toggle("act",adTab==="acc");$("tabHrs").classList.toggle("act",adTab==="hrs");
+  $("tabAcc").classList.toggle("act",adTab==="acc");$("tabHrs").classList.toggle("act",adTab==="hrs");$("tabSal").classList.toggle("act",adTab==="sal");$("adSales").style.display=adTab==="sal"?"block":"none";
   $("adList").style.display=adTab==="acc"?"block":"none";$("adHours").style.display=adTab==="hrs"?"block":"none";
   if(adTab==="hrs"){hours();return}
+  if(adTab==="sal"){sales();return}
   const L=$("adList");L.textContent="Loading…";
   const {data}=await SUPA.from("staff").select("*").order("created_at",{ascending:false});
   L.textContent="";
@@ -713,6 +716,46 @@ $("adCsv").onclick=()=>{
   const rows=[["date","name","start","end","minutes","note"]].concat(lastRows.map(r=>[bkk(r.started_at,{year:"numeric",month:"2-digit",day:"2-digit"}),r.staff_name,hm(r.started_at),r.ended_at&&!r.note?hm(r.ended_at):"",r.ended_at&&!r.note?durMin(r.started_at,r.ended_at):"",r.note||""]));
   const blob=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="infinity-hours-"+$("adMonth").value+".csv";document.body.append(a);a.click();a.remove();
+};
+
+$("adDay").value=new Date(Date.now()-5*3600e3).toLocaleString("sv-SE",{timeZone:"Asia/Bangkok"}).slice(0,10);
+$("adDay").onchange=()=>sales();
+let lastSales=[];
+const baht=n=>Number(n||0).toLocaleString("en-US")+" ฿";
+async function sales(){
+  const L=$("adSalList");L.textContent="Loading…";
+  const day=$("adDay").value;if(!day)return;
+  const from=new Date(day+"T05:00:00+07:00"),to=new Date(from.getTime()+24*3600e3);
+  const {data,error}=await SUPA.from("food_orders").select("*").gte("created_at",from.toISOString()).lt("created_at",to.toISOString()).order("created_at",{ascending:true}).limit(3000);
+  if(error){L.textContent="Error loading sales.";return}
+  const ords=data||[];lastSales=[];L.textContent="";
+  if(!ords.length){L.append(el("div",{class:"empty",text:"No orders this day"}));return}
+  const stn={},wtr={},itm={};let total=0,unp=0;
+  ords.forEach(o=>{
+    const w=wtr[o.server_name]||(wtr[o.server_name]={n:0,t:0});w.n++;
+    (Array.isArray(o.items)?o.items:[]).forEach(i=>{
+      const q=Number(i.qty)||1,line=i.price==null?0:i.price*q;
+      if(i.price==null)unp+=q;total+=line;w.t+=line;
+      const sd=stn[i.dest]||(stn[i.dest]={q:0,t:0});sd.q+=q;sd.t+=line;
+      const it=itm[i.name]||(itm[i.name]={q:0,t:0,d:i.dest});it.q+=q;it.t+=line;
+      lastSales.push([bkk(o.created_at,{year:"numeric",month:"2-digit",day:"2-digit"}),hm(o.created_at),o.table_no,o.server_name,i.dest||"",i.name,q,i.price==null?"":i.price,line]);
+    });
+  });
+  L.append(el("div",{class:"tot"},el("b",{text:"Total"}),el("span",{text:ords.length+" orders"+(unp?" · "+unp+" unpriced items":"")}),el("b",{text:baht(total)})));
+  L.append(el("h2",{class:"sub",text:"Kitchen / Bar"}));
+  Object.keys(stn).sort().forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:k}),el("span",{text:stn[k].q+" items"}),el("b",{text:baht(stn[k].t)}))));
+  L.append(el("h2",{class:"sub",text:"By waiter"}));
+  Object.keys(wtr).sort((a,b)=>wtr[b].t-wtr[a].t).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:k}),el("span",{text:wtr[k].n+" orders"}),el("b",{text:baht(wtr[k].t)}))));
+  L.append(el("h2",{class:"sub",text:"By item"}));
+  Object.keys(itm).sort((a,b)=>itm[b].t-itm[a].t||itm[b].q-itm[a].q).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:itm[k].q+"× "+k}),el("span",{text:itm[k].d||""}),el("b",{text:itm[k].t?baht(itm[k].t):"—"}))));
+  L.append(el("h2",{class:"sub",text:"All orders"}));
+  ords.slice().reverse().forEach(o=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:o.server_name}),el("span",{text:baht(o.total)}))));
+}
+$("adSalCsv").onclick=()=>{
+  const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const rows=[["date","time","table","waiter","station","item","qty","unit price","line total"]].concat(lastSales);
+  const blob=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="infinity-sales-"+$("adDay").value+".csv";document.body.append(a);a.click();a.remove();
 };
 $("adClose").onclick=()=>$("admin").classList.remove("show");
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
