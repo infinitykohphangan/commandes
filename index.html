@@ -39,8 +39,14 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
   <button id="btnOut" class="hbtn" style="display:none">Log out</button>
 </header>
 <div id="banner"></div>
+<div id="ready"></div>
 <style>
 .hbtn{border:1px solid #555;background:none;color:var(--hdrink);border-radius:8px;padding:6px 10px;font-size:13px}
+#ready{position:sticky;top:50px;z-index:30}
+#ready .rd{display:flex;align-items:center;gap:10px;background:#16a34a;color:#fff;padding:14px;font-size:18px;font-weight:800;animation:flash 1s infinite alternate}
+#ready .rd span{flex:1}
+#ready .rd button{border:0;background:#fff;color:#166534;border-radius:10px;padding:10px 14px;font-weight:800;font-size:16px}
+@keyframes flash{to{background:#15803d}}
 #login,#admin{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 18px 24px}
 #login.show,#admin.show{display:block}
 #login .box{max-width:360px;margin:8vh auto 0}
@@ -87,6 +93,8 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .item .n{flex:1}
 .item .p{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .item .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;font-size:22px;line-height:34px;text-align:center}
+.item{cursor:pointer}
+.item .minus{flex:none;width:34px;height:34px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;line-height:30px;text-align:center;padding:0}
 .item .q{flex:none;min-width:22px;text-align:center;font-weight:700;color:var(--acc)}
 .empty{padding:30px 14px;text-align:center;color:var(--mute)}
 #cartbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;background:var(--acc2);color:#fff;border:0;border-radius:14px;padding:15px 16px;font-weight:700;font-size:17px;display:none;justify-content:space-between;box-shadow:0 6px 20px #0004}
@@ -166,7 +174,11 @@ h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--
     <button id="btnSound">🔔 Sound off</button>
   </div>
   <div class="grid" id="newList"></div>
-  <h2 class="sub">Already entered (last 15)</h2>
+  <h2 class="sub" id="hPrep">In preparation</h2>
+  <div class="grid" id="prepList"></div>
+  <h2 class="sub" id="hReady">Ready – waiting for waiter</h2>
+  <div class="grid" id="readyList"></div>
+  <h2 class="sub">Picked up (last 10)</h2>
   <div class="grid" id="doneList"></div>
 </section>
 
@@ -179,6 +191,7 @@ const SP=["Not spicy","Medium","Spicy"];
 const PT=["Penne","Spaghetti","Tagliatelle"];
 const FL=["Classic","Mango","Strawberry","Pineapple"];
 const SF=["Shake – Classic","Shake – Mango","Shake – Strawberry","Shake – Pineapple","Frozen – Classic","Frozen – Mango","Frozen – Strawberry","Frozen – Pineapple"];
+const CK=["Rare","Medium rare","Medium","Medium well","Well done"];CK.req=true;
 const SB=[["Single",null],["Bottle",null]];
 const sb=(n,s,b,o)=>[n,null,[["Single",s],["Bottle",b]],o||null];
 const hi=(n,p)=>[n,null,[["Hot",p],["Iced",p+20]],null];
@@ -195,10 +208,10 @@ const MENU=[
  {t:"Soups",items:[["Salmon cream soup",180],["Corn cream soup coconut",120]]},
  {t:"Salads",items:[["Caesar salad",null,[["Chicken",260],["Salmon",290],["Shrimp",290]]],["Greek salad",260],["Veggie salad with sesame sauce",180],["Shrimp salad with mango",280],["Spicy seafood salad",280],["Tataki tuna with vegetables",320]]},
  {t:"Club sandwich (with fries)",items:[["Club chicken",320],["Club tuna",320],["Club spinach",260],["Club ham & cheese",290],["Club smoked salmon",340]]},
- {t:"Gourmet burgers (with wedges)",items:[["Chicken burger",280],["Fish burger (salmon)",320],["Beef burger",350],["Double beef burger",450],["Veggie burger",250],["Mini burger trio (beef / chicken / veggie)",380],["Extra cheese",30],["Extra bacon",30]]},
+ {t:"Gourmet burgers (with wedges)",items:[["Chicken burger",280],["Fish burger (salmon)",320],["Beef burger",350,null,CK],["Double beef burger",450,null,CK],["Veggie burger",250],["Mini burger trio (beef / chicken / veggie)",380],["Extra cheese",30],["Extra bacon",30]]},
  {t:"Panini (with veg salad)",items:[["Panini Italian classic",220],["Panini Chicken curry",220],["Panini Chorizo",260],["Panini Roasted vegetables",220],["Panini Tuna + egg",240],["Panini Bolognese",240]]},
  {t:"Pasta",items:[["Pasta Carbonara",280,null,PT],["Pasta Seafood",320,null,PT],["Pasta Chicken with mushrooms",280,null,PT],["Pasta Bolognese",260,null,PT],["Pasta Pesto",240,null,PT],["Pasta Arabiata",240,null,PT],["Pasta Roasted vegetables",250,null,PT],["Pasta Salmon with spinach",320,null,PT],["Pasta Mushroom mix",280,null,PT],["Pasta Shrimp",300,null,PT]]},
- {t:"Meat",items:[["Chicken breast",290],["Duck breast",420],["Beef tenderloin",320],["Pork ribs",360]]},
+ {t:"Meat",items:[["Chicken breast",290],["Duck breast",420,null,CK],["Beef tenderloin",320,null,CK],["Pork ribs",360]]},
  {t:"Pizza",items:[["Pizza Margherita",280],["Pizza Veggie",300],["Pizza Hawaiian",320],["Pizza Seafood",350],["Pizza Chicken",320],["Pizza Pepperoni",350],["Pizza Mexican",320],["Pizza 4 cheese",350],["Pizza Chorizo",320],["Pizza Bolognese",350],["Pizza Regina",320],["Pizza Norwegian",350]]}
 ]},
 {id:"sushi",name:"Sushi",dest:"Kitchen",secs:[
@@ -259,10 +272,12 @@ function renderMenu(){
     for(const it of items){n++;
       const price=it[1]!=null?fmt(it[1]):(it[2]?"from "+fmt(Math.min(...it[2].map(v=>v[1]).filter(x=>x!=null))):"price ?");
       const qn=qtyOf(it[0]);
-      list.append(el("button",{class:"item",onclick:()=>pickItem(c,it)},el("span",{class:"n",text:it[0]}),qn?el("span",{class:"q",text:"×"+qn}):null,el("span",{class:"p",text:price}),el("span",{class:"plus",text:"+"})));
+      const minus=qn?el("button",{class:"minus",text:"−",onclick:ev=>{ev.stopPropagation();removeOne(it[0])}}):null;
+      list.append(el("div",{class:"item",onclick:()=>pickItem(c,it)},el("span",{class:"n",text:it[0]}),el("span",{class:"p",text:price}),minus,qn?el("span",{class:"q",text:String(qn)}):null,el("span",{class:"plus",text:"+"})));
     }}}
   if(!n)list.append(el("div",{class:"empty",text:"Nothing found"}));
 }
+function removeOne(name){for(let i=state.cart.length-1;i>=0;i--){const l=state.cart[i];if(l.base===name){l.qty--;if(l.qty<=0)state.cart.splice(i,1);break}}updateCartBar();renderMenu()}
 function addLine(c,it,variant,price,opt,note){
   const key=lineKey({n:it[0]},variant,opt);
   const ex=!note&&state.cart.find(l=>l.key===key&&!l.note);
@@ -277,10 +292,10 @@ function pickItem(c,it){
     sh.textContent="";
     sh.append(el("h2",{text:it[0]}));
     if(it[2]){sh.append(el("h3",{text:"Choose"}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
-    if(it[3]){sh.append(el("h3",{text:"Option"}));it[3].forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===oi?" on":""),onclick:()=>{oi=oi===i?-1:i;draw()}},el("span",{class:"l",text:o}))))}
+    if(it[3]){sh.append(el("h3",{text:it[3].req?"Cooking (required)":"Option"}));it[3].forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===oi?" on":""),onclick:()=>{oi=oi===i?-1:i;draw()}},el("span",{class:"l",text:o}))))}
     sh.append(el("h3",{text:"Note for kitchen / bar"}));
     const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
-    sh.append(el("button",{class:"big",text:"Add to order",onclick:()=>{const v=it[2]?it[2][vi]:null;addLine(c,it,v?v[0]:"",v?v[1]:it[1],oi>=0?it[3][oi]:"",(sh._note||"").trim());closeOv("ovItem")}}));
+    sh.append(el("button",{class:"big",text:"Add to order",onclick:()=>{if(it[3]&&it[3].req&&oi<0){alert2("Please choose the cooking first.");return}const v=it[2]?it[2][vi]:null;addLine(c,it,v?v[0]:"",v?v[1]:it[1],oi>=0?it[3][oi]:"",(sh._note||"").trim());closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
   sh._note="";draw();openOv("ovItem");
@@ -344,7 +359,7 @@ function beep(){if(!soundOn||!actx)return;try{const o=actx.createOscillator(),g=
 $("btnSound").addEventListener("click",()=>{soundOn=!soundOn;if(soundOn){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}beep()}$("btnSound").classList.toggle("on",soundOn);$("btnSound").textContent=soundOn?"🔔 Sound on":"🔔 Sound off"});
 function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago"}
 function orderCard(o){
-  const d=o.data;const done=d.status==="done";
+  const d=o.data;const done=d.status==="served";
   const items=Array.isArray(d.items)?d.items:[];
   const card=el("div",{class:"ord"+(done?" done":"")+(freshIds.has(o.id)?" fresh":"")});
   card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt",text:(d.server||"")+" · "+ago(d.createdAt)})));
@@ -357,29 +372,49 @@ function orderCard(o){
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
   const missing=items.some(i=>i.price==null);
   const ft=el("div",{class:"ft"},el("span",null,fmt(d.total),missing?el("small",{text:" + unpriced items"}):null));
-  if(done)ft.append(el("button",{class:"re",text:"Reopen",onclick:()=>setStatus(o.id,"new")}));
-  else ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setStatus(o.id,"done")}));
+  if(d.status==="new")ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setStatus(o.id,"done")}));
+  else if(d.status==="done"){ft.append(el("button",{class:"re",text:"Back",onclick:()=>setStatus(o.id,"new")}));ft.append(el("button",{class:"go",text:"🔔 Ready – call waiter",onclick:()=>setStatus(o.id,"ready")}))}
+  else if(d.status==="ready")ft.append(el("button",{class:"go",text:"Picked up ✔",onclick:()=>setStatus(o.id,"served")}));
+  else ft.append(el("button",{class:"re",text:"Reopen",onclick:()=>setStatus(o.id,"new")}));
   card.append(ft);return card;
 }
 async function setStatus(id,status){try{const {error}=await SUPA.from("food_orders").update({status,done_at:new Date().toISOString()}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
 function renderCashier(){
-  const nl=$("newList"),dl=$("doneList");nl.textContent="";dl.textContent="";
-  const news=orders.filter(o=>o.data.status!=="done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
-  const dones=orders.filter(o=>o.data.status==="done").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,15);
-  if(!news.length)nl.append(el("div",{class:"empty",text:"No new orders"}));
-  news.forEach(o=>nl.append(orderCard(o)));
-  dones.forEach(o=>dl.append(orderCard(o)));
-  $("cStatus").textContent=news.length?news.length+" order"+(news.length>1?"s":"")+" waiting":"All clear";
+  const lists={new:$("newList"),done:$("prepList"),ready:$("readyList"),served:$("doneList")};
+  Object.values(lists).forEach(l=>l.textContent="");
+  const by=st=>orders.filter(o=>o.data.status===st);
+  const news=by("new").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const prep=by("done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const rdy=by("ready").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const served=by("served").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,10);
+  if(!news.length)lists.new.append(el("div",{class:"empty",text:"No new orders"}));
+  news.forEach(o=>lists.new.append(orderCard(o)));
+  prep.forEach(o=>lists.done.append(orderCard(o)));
+  rdy.forEach(o=>lists.ready.append(orderCard(o)));
+  served.forEach(o=>lists.served.append(orderCard(o)));
+  $("hPrep").style.display=prep.length?"":"none";$("hReady").style.display=rdy.length?"":"none";
+  $("cStatus").textContent=news.length?news.length+" new order"+(news.length>1?"s":"")+" waiting":"All clear";
 }
 setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
-const toOrder=r=>({id:r.id,data:{table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,items:r.items,total:r.total}});
-let pollT=null,chan=null;
+const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,items:r.items,total:r.total}});
+let pollT=null,chan=null,alerted=new Set(),audioCtx=null;
+function ensureAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch(e){}}
+addEventListener("pointerdown",ensureAudio,{once:true});
+function bell(){if(!audioCtx)return;[0,.35,.7].forEach(t=>{try{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=1046;g.gain.setValueAtTime(.3,audioCtx.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+t+.3);o.connect(g);g.connect(audioCtx.destination);o.start(audioCtx.currentTime+t);o.stop(audioCtx.currentTime+t+.32)}catch(e){}});try{navigator.vibrate&&navigator.vibrate([300,150,300,150,300])}catch(e){}}
+function checkReady(){
+  const box=$("ready");box.textContent="";if(!state.me)return;
+  const mine=orders.filter(o=>o.data.status==="ready"&&o.data.serverId===state.me.id);
+  let fresh=false;
+  mine.forEach(o=>{if(!alerted.has(o.id)){alerted.add(o.id);fresh=true}
+    box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+o.data.table+" is READY – pick up"}),el("button",{text:"Got it",onclick:()=>setStatus(o.id,"served")})))});
+  if(fresh)bell();
+}
 async function pull(){
   const {data,error}=await SUPA.from("food_orders").select("*").order("created_at",{ascending:false}).limit(150);
   if(error){$("cStatus").textContent="Connection problem";return}
   const next=data.map(toOrder);
   if(!firstSnap){let nw=false;next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&o.data.status!=="done"){nw=true;freshIds.add(o.id)}});if(nw){beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
-  firstSnap=false;orders=next;renderCashier();
+  firstSnap=false;orders=next;renderCashier();checkReady();
 }
 function subscribe(){
   pull();clearInterval(pollT);pollT=setInterval(pull,6000);
