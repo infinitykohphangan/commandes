@@ -97,9 +97,10 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <button class="big" id="shStart">▶ Start my shift</button><div id="shMsg" style="color:var(--bad);margin-top:12px"></div>
 <button class="alt" id="shAdmin" style="display:none">Open manager screen</button><button class="alt" id="shOut">Log out</button></div></div>
 <div id="admin"><div class="bar"><div class="st"><b>Manager</b></div><button id="adClose">Close</button></div>
-<div class="tabs2"><button id="tabAcc" class="act">Accounts</button><button id="tabHrs">Hours</button><button id="tabSal">Sales</button></div>
+<div class="tabs2"><button id="tabAcc" class="act">Accounts</button><button id="tabHrs">Hours</button><button id="tabSal">Sales</button><button id="tabMenu">Menu</button></div>
 <div id="adList"></div>
-<div id="adSales" style="display:none"><div class="bar"><input id="adDay" type="date"><button id="adSalCsv">Download CSV</button></div><div class="st" style="margin:0 0 8px;color:var(--mute);font-size:13px">Day = 5:00 am to 5:00 am (Bangkok). Only orders sent through the app.</div><div id="adSalList"></div></div>
+<div id="adMenu" style="display:none"></div>
+<div id="adSales" style="display:none"><div class="bar"><input id="adDay" type="date"><button id="adSalCsv">Day CSV</button><button id="adSalMonth">Month CSV</button></div><div class="st" style="margin:0 0 8px;color:var(--mute);font-size:13px">Day = 5:00 am to 5:00 am (Bangkok). Only orders sent through the app.</div><div id="adSalList"></div></div>
 <div id="adHours" style="display:none"><div class="bar"><input id="adMonth" type="month"><button id="adCsv">Download CSV</button></div><div id="adHoursList"></div></div></div>
 
 
@@ -143,6 +144,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
     <div><label for="inName">Waiter</label><input id="inName" readonly></div>
     <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" placeholder="e.g. 12 or Beach 4"></div>
   </div>
+  <div class="tools"><button id="btnOrders">📋 Orders</button><button id="btnSold">🚫 Sold out</button></div>
   <div class="stk"><div class="tabs" id="tabs"></div><div class="tabs sub" id="subtabs"></div></div>
   <div class="search"><input id="q" type="search" placeholder="Search the menu…" autocomplete="off"></div>
   <div id="menuList"></div>
@@ -176,6 +178,8 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 </style>
 <div class="ov" id="ovItem"><div class="sheet" id="shItem"></div></div>
 <div class="ov" id="ovCart"><div class="sheet" id="shCart"></div></div>
+<div class="ov" id="ovOrders"><div class="sheet" id="shOrders"></div></div>
+<div class="ov" id="ovSold"><div class="sheet sold" id="shSold"></div></div>
 <div class="sent" id="sent">Order sent ✓</div>
 
 <style>
@@ -217,12 +221,28 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .ir button.dn{background:#16a34a}
 .ord.waitp{opacity:.6;border-left-color:#16a34a}
 .ord .allr{width:100%;margin-top:8px;border:1px solid var(--acc);background:none;color:var(--acc);border-radius:12px;padding:12px;font-weight:800;font-size:16px}
+.tools{display:flex;gap:8px;padding:0 14px 8px}
+.tools button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:15px}
+.item.soldout{opacity:.45}.item.soldout .n{text-decoration:line-through}
+.bd.void{background:var(--bad);color:#fff}
+li.vd,.ir.vd .tx{text-decoration:line-through;color:var(--mute)}
+.ord.late{border-left-color:var(--bad);background:#fef2f2}
+.mt.lt{color:var(--bad);font-weight:800}
+#ovOrders .sheet,#ovSold .sheet{max-height:88vh;overflow:auto}
+.oo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.oo .h{display:flex;justify-content:space-between;font-weight:800;margin-bottom:4px}
+.oo .l{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
+.oo .l .x{flex:1}
+.oo .l button{border:1px solid var(--bad);color:var(--bad);background:none;border-radius:10px;padding:8px 12px;font-weight:700}
+.oo .l button.sure{background:var(--bad);color:#fff}
+.sold input,#adMenu input,#adMenu select{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;margin:4px 0}
+.so{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}
 h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 0 8px}
 </style>
 <section id="cashier">
   <div class="bar">
     <div class="st" id="cStatus">Connecting…</div>
-    <button id="btnSound">🔔 Sound on</button>
+    <button id="btnSold2">🚫 Sold out</button><button id="btnSound">🔔 Sound on</button>
   </div>
   <div class="stn" id="stnTabs"></div>
   <div class="stn c2" id="catTabs"></div>
@@ -314,8 +334,11 @@ sc.secs.forEach(sec=>{
     out.push({t:base+" #"+num(ch[0])[0]+"–"+num(ch[ch.length-1])[0],items:ch})}
 });
 sc.secs=out})();
+const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const VER="2026-12-18-8",LATE_MIN=15;
+let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
 /* ---------- mode / banner ---------- */
@@ -356,7 +379,8 @@ function renderMenu(){
       const price=it[1]!=null?fmt(it[1]):(it[2]?"from "+fmt(Math.min(...it[2].map(v=>v[1]).filter(x=>x!=null))):"price ?");
       const qn=qtyOf(it[0]);
       const minus=qn?el("button",{class:"minus",text:"−",onclick:ev=>{ev.stopPropagation();removeOne(it[0])}}):null;
-      list.append(el("div",{class:"item",onclick:()=>pickItem(c,it)},el("span",{class:"n",text:it[0]}),el("span",{class:"p",text:price}),minus,qn?el("span",{class:"q",text:String(qn)}):null,el("span",{class:"plus",text:"+"})));
+      const so=soldSet.has(it[0]);
+      list.append(el("div",{class:"item"+(so?" soldout":""),onclick:()=>{if(so){alert2("Sold out: "+it[0]);return}pickItem(c,it)}},el("span",{class:"n",text:it[0]}),el("span",{class:"p",text:so?"SOLD OUT":price}),minus,qn?el("span",{class:"q",text:String(qn)}):null,el("span",{class:"plus",text:"+"})));
     }}}
   if(!n)list.append(el("div",{class:"empty",text:"Nothing found"}));
 }
@@ -458,11 +482,13 @@ function stationItems(o){
 const hasStn=o=>state.station==="all"||stationItems(o).length>0;
 function stationCard(o){
   const d=o.data;const mine=stationItems(o).filter(({it})=>iState(o,it)!=="picked");
-  if(!mine.length)return null;
+  if(!mine.some(({it})=>{const x=iState(o,it);return x==="new"||x==="ready"}))return null;
   const pend=mine.filter(({it})=>iState(o,it)==="new");
-  const card=el("div",{class:"ord"+(pend.length?"":" waitp")+(freshIds.has(o.id)?" fresh":"")});
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt",text:(d.server||"")+" · "+ago(d.createdAt)})));
+  const mins=Math.round((Date.now()-d.createdAt)/60000),late=pend.length&&mins>=LATE_MIN;
+  const card=el("div",{class:"ord"+(pend.length?"":" waitp")+(late?" late":"")+(freshIds.has(o.id)?" fresh":"")});
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
+    if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},it.qty+"× "+it.name+" – CANCELLED")));return}
     card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
       el("button",{class:st==="ready"?"dn":"",text:st==="ready"?"✔ Ready":"Ready",onclick:()=>setItems(o.id,[ix],st==="ready"?"new":"ready")})))});
   if(pend.length>1)card.append(el("button",{class:"allr",text:"All ready ("+pend.length+")",onclick:()=>setItems(o.id,pend.map(x=>x.ix),"ready")}));
@@ -474,16 +500,19 @@ function orderCard(o){
   const items=Array.isArray(d.items)?d.items:[];
   const card=el("div",{class:"ord"+(done?" done":"")+(freshIds.has(o.id)?" fresh":"")});
   const out=items.filter(i=>iState(o,i)==="picked").length;
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt",text:(d.server||"")+" · "+ago(d.createdAt)+" · "+out+"/"+items.length+" out"})));
+  const mins0=Math.round((Date.now()-d.createdAt)/60000),late0=(d.status==="new"||d.status==="done")&&items.some(i=>{const x=iState(o,i);return x==="new"||x==="ready"})&&mins0>=LATE_MIN;
+  if(late0)card.classList.add("late");
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late0?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+" · "+out+"/"+items.length+" out"+(late0?" ⏱":"")})));
   for(const dest of ["Kitchen","Bar"]){
     const its=items.map((i,ix)=>({i,ix})).filter(x=>x.i.dest===dest);if(!its.length)continue;
     card.append(el("h4",{text:dest}));
-    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",null,el("span",{class:"pr",text:i.price==null?"price ?":fmt(i.price*i.qty)}),st!=="new"?el("span",{class:"bd "+st,text:st==="ready"?"READY":"PICKED"}):null,i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
+    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:st==="void"?"vd":""},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),st!=="new"?el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":"PICKED"}):null,i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
     card.append(ul);
   }
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
   const missing=items.some(i=>i.price==null);
-  const ft=el("div",{class:"ft"},el("span",null,fmt(d.total),missing?el("small",{text:" + unpriced items"}):null));
+  const liveTot=items.reduce((a,i)=>a+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0);
+  const ft=el("div",{class:"ft"},el("span",null,fmt(liveTot),missing?el("small",{text:" + unpriced items"}):null));
   if(d.status==="new")ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setStatus(o.id,"done")}));
   else if(d.status==="done"){ft.append(el("button",{class:"re",text:"Back",onclick:()=>setStatus(o.id,"new")}));ft.append(el("button",{class:"go",text:"Picked up ✔",onclick:()=>setItems(o.id,allIdx(o),"picked")}))}
   else if(d.status==="ready")ft.append(el("button",{class:"go",text:"Picked up ✔",onclick:()=>setItems(o.id,allIdx(o),"picked")}));
@@ -556,6 +585,10 @@ async function pull(){
   const {data,error}=await SUPA.from("food_orders").select("*").order("created_at",{ascending:false}).limit(150);
   if(error){$("cStatus").textContent="Connection problem";return}
   const next=data.map(toOrder);
+  if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
+    if(gone.length&&state.mode==="cashier"){alert2(gone.join(" · "));loud("new")}}
+  next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>prevSt.set(o.id+":"+ix,it.st||"x")));
+  loadExtras();
   if(!firstSnap){let nw=false;next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&o.data.status!=="done"&&hasStn(o)){nw=true;freshIds.add(o.id)}});if(nw&&state.mode==="cashier"){beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
   firstSnap=false;orders=next;renderCashier();checkReady();
 }
@@ -656,16 +689,18 @@ let adTab="acc";
 $("tabAcc").onclick=()=>{adTab="acc";openAdmin()};
 $("tabHrs").onclick=()=>{adTab="hrs";openAdmin()};
 $("tabSal").onclick=()=>{adTab="sal";openAdmin()};
+$("tabMenu").onclick=()=>{adTab="menu";openAdmin()};
 setInterval(async()=>{const d=x=>bkk(x,{day:"2-digit",month:"2-digit"});if(state.shift&&d(state.shift.started_at)!==d(Date.now())){await loadShift();gate()}},60000);
 $("adMonth").value=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Bangkok"}).slice(0,7);
 $("adMonth").onchange=()=>hours();
 let lastRows=[];
 async function openAdmin(){
   $("admin").classList.add("show");
-  $("tabAcc").classList.toggle("act",adTab==="acc");$("tabHrs").classList.toggle("act",adTab==="hrs");$("tabSal").classList.toggle("act",adTab==="sal");$("adSales").style.display=adTab==="sal"?"block":"none";
+  $("tabAcc").classList.toggle("act",adTab==="acc");$("tabHrs").classList.toggle("act",adTab==="hrs");$("tabSal").classList.toggle("act",adTab==="sal");$("adSales").style.display=adTab==="sal"?"block":"none";$("adMenu").style.display=adTab==="menu"?"block":"none";$("tabMenu").classList.toggle("act",adTab==="menu");
   $("adList").style.display=adTab==="acc"?"block":"none";$("adHours").style.display=adTab==="hrs"?"block":"none";
   if(adTab==="hrs"){hours();return}
   if(adTab==="sal"){sales();return}
+  if(adTab==="menu"){drawMenuAdmin();return}
   const L=$("adList");L.textContent="Loading…";
   const {data}=await SUPA.from("staff").select("*").order("created_at",{ascending:false});
   L.textContent="";
@@ -734,6 +769,7 @@ async function sales(){
   ords.forEach(o=>{
     const w=wtr[o.server_name]||(wtr[o.server_name]={n:0,t:0});w.n++;
     (Array.isArray(o.items)?o.items:[]).forEach(i=>{
+      if(i.st==="void")return;
       const q=Number(i.qty)||1,line=i.price==null?0:i.price*q;
       if(i.price==null)unp+=q;total+=line;w.t+=line;
       const sd=stn[i.dest]||(stn[i.dest]={q:0,t:0});sd.q+=q;sd.t+=line;
@@ -749,7 +785,7 @@ async function sales(){
   L.append(el("h2",{class:"sub",text:"By item"}));
   Object.keys(itm).sort((a,b)=>itm[b].t-itm[a].t||itm[b].q-itm[a].q).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:itm[k].q+"× "+k}),el("span",{text:itm[k].d||""}),el("b",{text:itm[k].t?baht(itm[k].t):"—"}))));
   L.append(el("h2",{class:"sub",text:"All orders"}));
-  ords.slice().reverse().forEach(o=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:o.server_name}),el("span",{text:baht(o.total)}))));
+  ords.slice().reverse().forEach(o=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:o.server_name}),el("span",{text:baht((Array.isArray(o.items)?o.items:[]).reduce((a,i)=>a+(i.st==="void"||i.price==null?0:i.price*i.qty),0))}))));
 }
 $("adSalCsv").onclick=()=>{
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
@@ -758,6 +794,150 @@ $("adSalCsv").onclick=()=>{
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="infinity-sales-"+$("adDay").value+".csv";document.body.append(a);a.click();a.remove();
 };
 $("adClose").onclick=()=>$("admin").classList.remove("show");
+
+/* ---------- shared extras: sold out + menu edits ---------- */
+async function loadExtras(){
+  try{
+    const [a,b]=await Promise.all([SUPA.from("sold_out").select("name"),SUPA.from("menu_edits").select("data,updated_at").eq("id",1).maybeSingle()]);
+    if(a&&a.data){const n=new Set(a.data.map(r=>r.name));if(n.size!==soldSet.size||[...n].some(x=>!soldSet.has(x))){soldSet=n;renderMenu();if($("ovSold").classList.contains("show"))drawSold()}}
+    if(b&&b.data&&b.data.updated_at!==menuStamp){menuStamp=b.data.updated_at;menuEdits=Object.assign({prices:{},hidden:[],added:[]},b.data.data||{});applyMenu()}
+  }catch(e){}
+}
+function applyMenu(){
+  const hid=new Set(menuEdits.hidden||[]),pr=menuEdits.prices||{};
+  MENU.forEach((c,ci)=>{c.secs=BASE[ci].map(sc=>({t:sc.t,items:sc.items.filter(it=>!hid.has(it[0])).map(it=>{const x=it.slice();if(pr[x[0]]!=null&&x[2]==null)x[1]=Number(pr[x[0]]);return x})}))});
+  (menuEdits.added||[]).forEach(a=>{const c=MENU.find(m=>m.id===a.cat);if(!c)return;let sc=c.secs.find(x=>x.t===a.sec);if(!sc){sc={t:a.sec,items:[]};c.secs.push(sc)}sc.items.push([a.name,Number(a.price)])});
+  if(state.sec>=MENU[state.cat].secs.length)state.sec=-1;
+  renderTabs();renderMenu();
+}
+/* ---------- sold out overlay ---------- */
+let soldQ="";
+function allItems(){const r=[];MENU.forEach(c=>c.secs.forEach(sc=>sc.items.forEach(it=>r.push({name:it[0],cat:c.name}))));return r}
+async function toggleSold(name){
+  try{
+    if(soldSet.has(name)){const {error}=await SUPA.from("sold_out").delete().eq("name",name);if(error)throw error;soldSet.delete(name)}
+    else{const {error}=await SUPA.from("sold_out").insert({name,by_name:state.me&&state.me.name});if(error)throw error;soldSet.add(name)}
+    drawSold();renderMenu();
+  }catch(e){alert2("Could not update ("+(e&&e.message||"error")+")")}
+}
+function drawSold(){
+  const sh=$("shSold");sh.textContent="";
+  sh.append(el("h2",{text:"Sold out"}));
+  const inp=el("input",{placeholder:"Search an item to mark sold out…",type:"search"});inp.value=soldQ;
+  inp.addEventListener("input",()=>{soldQ=inp.value;drawSold();const n=$("shSold").querySelector("input");n.focus();n.setSelectionRange(soldQ.length,soldQ.length)});
+  sh.append(inp);
+  const list=allItems();
+  const sold=[...soldSet].sort();
+  if(sold.length){sh.append(el("h3",{text:"Currently sold out (tap to bring back)"}));sold.forEach(n=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(n)},el("span",{text:"🚫 "+n}),el("b",{text:"Back"}))))}
+  const q=soldQ.trim().toLowerCase();
+  if(q.length>=2){sh.append(el("h3",{text:"Results"}));list.filter(x=>x.name.toLowerCase().includes(q)&&!soldSet.has(x.name)).slice(0,40).forEach(x=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(x.name)},el("span",{text:x.name}),el("small",{text:x.cat+" · mark sold out"}))))}
+  else if(!sold.length)sh.append(el("div",{class:"empty",text:"Nothing is sold out. Type 2 letters to search."}));
+  sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovSold")}));
+}
+function openSold(){soldQ="";drawSold();openOv("ovSold");loadExtras()}
+$("btnSold").onclick=openSold;$("btnSold2").onclick=openSold;
+$("ovSold").addEventListener("click",e=>{if(e.target.id==="ovSold")closeOv("ovSold")});
+/* ---------- waiter: orders + cancel ---------- */
+let sureKey="";
+function drawOrders(){
+  const sh=$("shOrders");sh.textContent="";
+  sh.append(el("h2",{text:"Orders (last 8 hours)"}));
+  const cut=Date.now()-8*3600e3;
+  const list=orders.filter(o=>o.data.createdAt>=cut).sort((a,b)=>b.data.createdAt-a.data.createdAt);
+  if(!list.length)sh.append(el("div",{class:"empty",text:"No recent orders"}));
+  list.forEach(o=>{
+    const items=Array.isArray(o.data.items)?o.data.items:[];
+    const card=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+o.data.table}),el("small",{text:(o.data.server||"")+" · "+hm(o.data.createdAt)})));
+    items.forEach((it,ix)=>{
+      const st=iState(o,it),k=o.id+":"+ix;
+      const row=el("div",{class:"l"},el("span",{class:"x"+(st==="void"?" vd":""),text:it.qty+"× "+it.name}),st!=="new"?el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":"PICKED"}):null);
+      if(st==="new"||st==="ready"){
+        row.append(el("button",{class:sureKey===k?"sure":"",text:sureKey===k?"Sure? Cancel":"Cancel",onclick:async()=>{
+          if(sureKey!==k){sureKey=k;drawOrders();setTimeout(()=>{if(sureKey===k){sureKey="";if($("ovOrders").classList.contains("show"))drawOrders()}},4000);return}
+          sureKey="";await setItems(o.id,[ix],"void");drawOrders()}}));
+      }
+      card.append(row);
+    });
+    sh.append(card);
+  });
+  sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
+}
+$("btnOrders").onclick=()=>{drawOrders();openOv("ovOrders")};
+$("ovOrders").addEventListener("click",e=>{if(e.target.id==="ovOrders")closeOv("ovOrders")});
+
+/* ---------- manager: menu editor ---------- */
+async function saveMenu(){
+  const {error}=await SUPA.from("menu_edits").upsert({id:1,data:menuEdits,updated_at:new Date().toISOString()});
+  if(error){alert2("Could not save ("+error.message+")");return false}
+  menuStamp="";await loadExtras();return true;
+}
+let mq="";
+function drawMenuAdmin(){
+  const box=$("adMenu");box.textContent="";
+  box.append(el("h2",{class:"sub",text:"Change a price / hide an item"}));
+  const inp=el("input",{placeholder:"Search an item…",type:"search"});inp.value=mq;
+  inp.addEventListener("input",()=>{mq=inp.value;drawMenuAdmin();const n=$("adMenu").querySelector("input");n.focus();n.setSelectionRange(mq.length,mq.length)});
+  box.append(inp);
+  const q=mq.trim().toLowerCase();
+  if(q.length>=2){
+    let n=0;
+    MENU.forEach(c=>c.secs.forEach(sc=>sc.items.forEach(it=>{
+      if(n>=25||!it[0].toLowerCase().includes(q))return;n++;
+      const row=el("div",{class:"row",style:"flex-wrap:wrap"},el("b",{text:it[0]}),el("small",{text:c.name+" · "+sc.t}));
+      if(it[2]){row.append(el("small",{text:"has several sizes/prices – ask Claude to change it"}))}
+      else{
+        const pi=el("input",{type:"number",inputmode:"numeric",value:it[1]==null?"":String(it[1]),placeholder:"price",style:"width:110px"});
+        const sv=el("button",{class:"act",text:"Save price",onclick:async()=>{const v=Number(pi.value);if(!(v>=0)||pi.value===""){alert2("Enter a price");return}menuEdits.prices=menuEdits.prices||{};menuEdits.prices[it[0]]=v;if(await saveMenu())drawMenuAdmin()}});
+        row.append(pi,sv);
+      }
+      row.append(el("button",{text:"Hide",onclick:async()=>{menuEdits.hidden=(menuEdits.hidden||[]).concat([it[0]]);if(await saveMenu())drawMenuAdmin()}}));
+      box.append(row);
+    })));
+    if(!n)box.append(el("div",{class:"empty",text:"Nothing found"}));
+  }
+  const hid=menuEdits.hidden||[];
+  if(hid.length){box.append(el("h2",{class:"sub",text:"Hidden items"}));hid.forEach(h=>box.append(el("div",{class:"row"},el("b",{text:h}),el("button",{text:"Show again",onclick:async()=>{menuEdits.hidden=hid.filter(x=>x!==h);if(await saveMenu())drawMenuAdmin()}}))))}
+  box.append(el("h2",{class:"sub",text:"Add a new item"}));
+  const cs=el("select",null);MENU.forEach(c=>cs.append(el("option",{value:c.id,text:c.name})));
+  const ss=el("select",null);
+  const fill=()=>{ss.textContent="";const c=MENU.find(m=>m.id===cs.value);c.secs.forEach(sc=>ss.append(el("option",{value:sc.t,text:sc.t})))};
+  cs.onchange=fill;fill();
+  const ni=el("input",{placeholder:"Item name"}),pi2=el("input",{type:"number",inputmode:"numeric",placeholder:"Price"});
+  box.append(cs,ss,ni,pi2,el("button",{class:"act",text:"Add item",style:"width:100%;padding:13px;margin-top:6px",onclick:async()=>{
+    const nm=ni.value.trim(),pv=Number(pi2.value);if(!nm||pi2.value===""||!(pv>=0)){alert2("Name and price needed");return}
+    menuEdits.added=(menuEdits.added||[]).concat([{cat:cs.value,sec:ss.value,name:nm,price:pv}]);if(await saveMenu())drawMenuAdmin()}}));
+  const add=menuEdits.added||[];
+  if(add.length){box.append(el("h2",{class:"sub",text:"Items you added"}));add.forEach((a,i)=>box.append(el("div",{class:"row"},el("b",{text:a.name}),el("small",{text:baht(a.price)}),el("button",{text:"Remove",onclick:async()=>{menuEdits.added=add.filter((_,j)=>j!==i);if(await saveMenu())drawMenuAdmin()}}))))}
+}
+/* month export */
+$("adSalMonth").onclick=async()=>{
+  const day=$("adDay").value;if(!day)return;
+  const [y,m]=day.split("-").map(Number);
+  const from=new Date(y+"-"+String(m).padStart(2,"0")+"-01T05:00:00+07:00"),to=new Date((m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0")+"-01T05:00:00+07:00");
+  const {data,error}=await SUPA.from("food_orders").select("*").gte("created_at",from.toISOString()).lt("created_at",to.toISOString()).order("created_at",{ascending:true}).limit(20000);
+  if(error){alert2("Export failed");return}
+  const rows=[["date","time","table","waiter","station","item","qty","unit price","line total"]];
+  (data||[]).forEach(o=>(Array.isArray(o.items)?o.items:[]).forEach(i=>{if(i.st==="void")return;const q=Number(i.qty)||1;rows.push([bkk(o.created_at,{year:"numeric",month:"2-digit",day:"2-digit"}),hm(o.created_at),o.table_no,o.server_name,i.dest||"",i.name,q,i.price==null?"":i.price,i.price==null?0:i.price*q])}));
+  const qq=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
+  const blob=new Blob(["\ufeff"+rows.map(r=>r.map(qq).join(",")).join("\n")],{type:"text/csv"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="infinity-sales-"+y+"-"+String(m).padStart(2,"0")+".csv";document.body.append(a);a.click();a.remove();
+};
+/* ---------- auto update ---------- */
+async function checkUpdate(){
+  try{
+    if(location.protocol==="file:")return;
+    const r=await fetch(location.pathname+"?_="+Date.now(),{cache:"no-store"});const t=await r.text();
+    const m=/const VER="([^"]+)"/.exec(t);if(!m||m[1]===VER)return;
+    let tried="";try{tried=sessionStorage.getItem("inf_upd")||""}catch(e){}
+    if(tried===m[1])return;
+    const busy=state.cart.length||document.querySelector(".ov.show");
+    if(busy){banner("New version ready – it will load when you finish this order");return}
+    try{sessionStorage.setItem("inf_upd",m[1])}catch(e){}
+    location.replace(location.pathname+"?v="+m[1]+location.hash);
+  }catch(e){}
+}
+setInterval(checkUpdate,120000);setTimeout(checkUpdate,8000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
 if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
 start();
 </script>
