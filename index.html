@@ -96,8 +96,6 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <div id="shift"><div class="shbox"><h2 id="shHello">Hello 👋</h2><p>Start your shift to begin taking orders. Your start time is saved.</p>
 <button class="big" id="shStart">▶ Start my shift</button><div id="shMsg" style="color:var(--bad);margin-top:12px"></div>
 <button class="alt" id="shAdmin" style="display:none">Open manager screen</button><button class="alt" id="shOut">Log out</button></div></div>
-<div id="shEnd"><div class="shbox"><h2>End your shift?</h2><p id="shEndTxt"></p>
-<button class="big red" id="shEndYes">■ Yes, end my shift</button><button class="alt" id="shEndNo">No, keep working</button></div></div>
 <div id="admin"><div class="bar"><div class="st"><b>Manager</b></div><button id="adClose">Close</button></div>
 <div class="tabs2"><button id="tabAcc" class="act">Accounts</button><button id="tabHrs">Hours</button></div>
 <div id="adList"></div>
@@ -523,14 +521,13 @@ const dmy=d=>bkk(d,{weekday:"short",day:"2-digit",month:"short"});
 const durMin=(a,b)=>Math.max(0,Math.round((new Date(b)-new Date(a))/60000));
 const hhmm=m=>Math.floor(m/60)+"h"+String(m%60).padStart(2,"0");
 async function loadShift(){
+  await SUPA.rpc("close_forgotten_shifts");
   const {data}=await SUPA.from("shifts").select("*").eq("staff_id",state.me.id).is("ended_at",null).order("started_at",{ascending:false}).limit(1);
   state.shift=(data&&data[0])||null;
-  if(state.shift&&Date.now()-new Date(state.shift.started_at)>18*3600*1000){
-    await SUPA.rpc("end_my_shift",{p_note:"forgot to end shift – check"});state.shift=null}
 }
 function gate(){
   const g=$("shift");
-  if(state.shift){g.classList.remove("show");$("btnShift").style.display="";$("btnShift").textContent="End shift ("+hm(state.shift.started_at)+")";return}
+  if(state.shift){g.classList.remove("show");$("btnShift").style.display="";const sameDay=bkk(state.shift.started_at,{day:"2-digit",month:"2-digit"})===bkk(Date.now(),{day:"2-digit",month:"2-digit"});$("btnShift").textContent="End shift ("+(sameDay?"":dmy(state.shift.started_at)+" ")+hm(state.shift.started_at)+")";return}
   $("btnShift").style.display="none";g.classList.add("show");$("shMsg").textContent="";
   $("shHello").textContent="Hello "+state.me.name+" 👋";$("shAdmin").style.display=state.me.is_admin?"block":"none";
 }
@@ -543,19 +540,18 @@ $("shStart").onclick=async()=>{
 };
 $("shOut").onclick=()=>$("btnOut").click();
 $("shAdmin").onclick=()=>openAdmin();
-$("btnShift").onclick=()=>{$("shEndTxt").textContent="Started at "+hm(state.shift.started_at)+" · "+hhmm(durMin(state.shift.started_at,Date.now()))+" so far";$("shEnd").classList.add("show")};
-$("shEndNo").onclick=()=>$("shEnd").classList.remove("show");
-$("shEndYes").onclick=async()=>{
-  $("shEndYes").disabled=true;
+$("btnShift").onclick=async()=>{
+  $("btnShift").disabled=true;
   const {error}=await SUPA.rpc("end_my_shift",{});
-  $("shEndYes").disabled=false;
-  if(error){$("shEndTxt").textContent="Error, try again.";return}
-  state.shift=null;$("shEnd").classList.remove("show");gate();
+  $("btnShift").disabled=false;
+  if(error){banner("Could not end the shift. Try again.");return}
+  state.shift=null;gate();
 };
 /* ---------- manager ---------- */
 let adTab="acc";
 $("tabAcc").onclick=()=>{adTab="acc";openAdmin()};
 $("tabHrs").onclick=()=>{adTab="hrs";openAdmin()};
+setInterval(async()=>{const d=x=>bkk(x,{day:"2-digit",month:"2-digit"});if(state.shift&&d(state.shift.started_at)!==d(Date.now())){await loadShift();gate()}},60000);
 $("adMonth").value=new Date().toLocaleString("sv-SE",{timeZone:"Asia/Bangkok"}).slice(0,7);
 $("adMonth").onchange=()=>hours();
 let lastRows=[];
@@ -579,24 +575,25 @@ async function hours(){
   const mi=$("adMonth").value;if(!mi)return;
   const [y,m]=mi.split("-").map(Number);
   const from=new Date(mi+"-01T00:00:00+07:00"),to=new Date((m===12?y+1:y)+"-"+String(m===12?1:m+1).padStart(2,"0")+"-01T00:00:00+07:00");
+  await SUPA.rpc("close_forgotten_shifts");
   const {data,error}=await SUPA.from("shifts").select("*").gte("started_at",from.toISOString()).lt("started_at",to.toISOString()).order("started_at",{ascending:false}).limit(3000);
   if(error){L.textContent="Error loading hours.";return}
   lastRows=data||[];L.textContent="";
   const tot={};
-  lastRows.forEach(r=>{const t=tot[r.staff_name]||(tot[r.staff_name]={m:0,d:0,open:0});t.d++;if(r.ended_at)t.m+=durMin(r.started_at,r.ended_at);else t.open++});
+  lastRows.forEach(r=>{const t=tot[r.staff_name]||(tot[r.staff_name]={m:0,d:0,open:0,f:0});if(r.note){t.f++;return}t.d++;if(r.ended_at)t.m+=durMin(r.started_at,r.ended_at);else t.open++});
   const names=Object.keys(tot).sort();
   if(!names.length){L.append(el("div",{class:"empty",text:"No shifts this month"}));return}
   L.append(el("h2",{class:"sub",text:"Totals"}));
-  names.forEach(n=>L.append(el("div",{class:"tot"},el("b",{text:n}),el("span",{text:tot[n].d+" shifts"}),el("b",{text:hhmm(tot[n].m)}))));
+  names.forEach(n=>L.append(el("div",{class:"tot"},el("b",{text:n}),el("span",{text:tot[n].d+" shifts"+(tot[n].f?" · "+tot[n].f+" ⚠":"")}),el("b",{text:hhmm(tot[n].m)}))));
   L.append(el("h2",{class:"sub",text:"All shifts"}));
   lastRows.forEach(r=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:dmy(r.started_at)}),el("span",{class:"nm",text:r.staff_name}),
-    el("span",{text:hm(r.started_at)+" → "+(r.ended_at?hm(r.ended_at):"● now")}),
-    el("span",{text:r.ended_at?hhmm(durMin(r.started_at,r.ended_at)):""}),
-    r.note?el("span",{class:"warn",text:"⚠"}):null)));
+    el("span",{text:hm(r.started_at)+" → "+(r.note?"midnight":(r.ended_at?hm(r.ended_at):"● now"))}),
+    el("span",{text:r.note?"":(r.ended_at?hhmm(durMin(r.started_at,r.ended_at)):"")}),
+    r.note?el("span",{class:"warn",text:"⚠ forgot – not counted"}):null)));
 }
 $("adCsv").onclick=()=>{
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
-  const rows=[["date","name","start","end","minutes","note"]].concat(lastRows.map(r=>[bkk(r.started_at,{year:"numeric",month:"2-digit",day:"2-digit"}),r.staff_name,hm(r.started_at),r.ended_at?hm(r.ended_at):"",r.ended_at?durMin(r.started_at,r.ended_at):"",r.note||""]));
+  const rows=[["date","name","start","end","minutes","note"]].concat(lastRows.map(r=>[bkk(r.started_at,{year:"numeric",month:"2-digit",day:"2-digit"}),r.staff_name,hm(r.started_at),r.ended_at&&!r.note?hm(r.ended_at):"",r.ended_at&&!r.note?durMin(r.started_at,r.ended_at):"",r.note||""]));
   const blob=new Blob(["\ufeff"+rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"});
   const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="infinity-hours-"+$("adMonth").value+".csv";document.body.append(a);a.click();a.remove();
 };
