@@ -108,10 +108,14 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .top{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border-bottom:1px solid var(--line)}
 .top label{font-size:12px;color:var(--mute);display:block;margin-bottom:3px}
 .top input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px}
-.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;background:var(--bg);display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
+.stk{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;background:var(--bg)}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{flex:none;border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;font-weight:600}
 .tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs.sub{padding:0 14px 10px}
+.tabs.sub button{padding:7px 13px;font-size:14px;font-weight:600;background:transparent}
+.tabs.sub button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .search{padding:0 14px 6px}
 .search input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
 .sec{padding:14px 14px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);font-weight:700}
@@ -132,7 +136,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
     <div><label for="inName">Waiter</label><input id="inName" readonly></div>
     <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" placeholder="e.g. 12 or Beach 4"></div>
   </div>
-  <div class="tabs" id="tabs"></div>
+  <div class="stk"><div class="tabs" id="tabs"></div><div class="tabs sub" id="subtabs"></div></div>
   <div class="search"><input id="q" type="search" placeholder="Search the menu…" autocomplete="off"></div>
   <div id="menuList"></div>
   <div class="pad"></div>
@@ -275,7 +279,7 @@ const $=id=>document.getElementById(id);
 function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k]);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const state={mode:"waiter",cat:0,q:"",cart:[],db:null,sending:false};
+const state={mode:"waiter",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
 /* ---------- mode / banner ---------- */
 function banner(msg){const b=$("banner");b.textContent=msg||"";b.classList.toggle("show",!!msg)}
@@ -285,13 +289,19 @@ document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("clic
 /* ---------- waiter: menu ---------- */
 function lineKey(it,variant,opt){return [it.n,variant||"",opt||""].join("|")}
 function qtyOf(name){return state.cart.filter(l=>l.base===name).reduce((s,l)=>s+l.qty,0)}
-function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.append(el("button",{class:i===state.cat?"on":"",text:c.name,onclick:()=>{state.cat=i;renderTabs();renderMenu();window.scrollTo(0,0)}})))}
+function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.append(el("button",{class:i===state.cat?"on":"",text:c.name,onclick:()=>{state.cat=i;state.sec=-1;renderTabs();renderMenu();window.scrollTo(0,0)}})));
+  const u=$("subtabs");u.textContent="";u.style.display=state.q.trim()?"none":"flex";
+  const go=i=>{state.sec=i;renderTabs();renderMenu();window.scrollTo(0,0)};
+  u.append(el("button",{class:state.sec===-1?"on":"",text:"All",onclick:()=>go(-1)}));
+  MENU[state.cat].secs.forEach((s,i)=>u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
+  const on=u.querySelector(".on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
 function renderMenu(){
   const list=$("menuList");list.textContent="";
   const q=state.q.trim().toLowerCase();
   const cats=q?MENU:[MENU[state.cat]];
   let n=0;
-  for(const c of cats){for(const s of c.secs){
+  for(const c of cats){for(const [si,s] of c.secs.entries()){
+    if(!q&&state.sec>=0&&si!==state.sec)continue;
     const items=s.items.filter(it=>!q||it[0].toLowerCase().includes(q)||s.t.toLowerCase().includes(q));
     if(!items.length)continue;
     list.append(el("div",{class:"sec",text:q?c.name+" · "+s.t:s.t}));
@@ -465,7 +475,7 @@ function subscribe(){
 /* ---------- init ---------- */
 $("inTable").value=store.get("inf_table");
 $("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
-$("q").addEventListener("input",e=>{state.q=e.target.value;renderMenu()});
+$("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 renderTabs();renderMenu();
 setMode(location.hash==="#cashier"?"cashier":"waiter");
 addEventListener("hashchange",()=>setMode(location.hash==="#cashier"?"cashier":"waiter"));
