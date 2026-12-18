@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Infinity Orders</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1d1d1b">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--ink:#1d1d1b;--mute:#76736b;--line:#e3dfd6;--acc:#0f766e;--acc2:#b45309;--bad:#b91c1c;--hdr:#1d1d1b;--hdrink:#f6f4ef}
+@media (prefers-color-scheme:dark){:root{--bg:#121211;--card:#1d1d1b;--ink:#f1efe9;--mute:#9a968c;--line:#33312d;--acc:#2dd4bf;--acc2:#f59e0b;--bad:#f87171;--hdr:#000;--hdrink:#f1efe9}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea{font:inherit;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{position:sticky;top:0;z-index:20;background:var(--hdr);color:var(--hdrink);padding:calc(10px + env(safe-area-inset-top)) 14px 10px;display:flex;align-items:center;gap:10px}
+header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
+.seg{display:flex;background:#ffffff1f;border-radius:10px;padding:3px}
+.seg button{border:0;background:none;color:inherit;padding:7px 13px;border-radius:8px;font-weight:600;font-size:14px}
+.seg button.on{background:var(--hdrink);color:var(--hdr)}
+#banner{display:none;background:var(--bad);color:#fff;padding:10px 14px;font-size:14px}
+#banner.show{display:block}
+</style>
+<header>
+  <h1>∞ INFINITY ORDERS</h1>
+  <div class="seg" id="modeSeg">
+    <button data-mode="waiter">Waiter</button>
+    <button data-mode="cashier">Cashier</button>
+  </div>
+  <button id="btnStaff" class="hbtn" style="display:none">Staff</button>
+  <button id="btnOut" class="hbtn" style="display:none">Log out</button>
+</header>
+<div id="banner"></div>
+<style>
+.hbtn{border:1px solid #555;background:none;color:var(--hdrink);border-radius:8px;padding:6px 10px;font-size:13px}
+#login,#admin{position:fixed;inset:0;z-index:100;background:var(--bg);display:none;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 18px 24px}
+#login.show,#admin.show{display:block}
+#login .box{max-width:360px;margin:8vh auto 0}
+#login h2{margin:0 0 4px;font-size:22px}
+#login p{color:var(--mute);margin:0 0 16px;font-size:14px}
+#login label{display:block;font-size:13px;color:var(--mute);margin:12px 0 4px}
+#login input{width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--card);color:var(--ink)}
+#login .go{width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:var(--acc);color:#fff;font-size:17px;font-weight:700}
+#login .alt{width:100%;margin-top:10px;padding:10px;border:0;background:none;color:var(--acc);font-size:15px}
+#login .msg{margin-top:12px;font-size:14px;color:var(--bad)}
+#login .ok{color:var(--acc)}
+#admin .row{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:8px}
+#admin .row b{flex:1;font-size:17px}
+#admin .row small{color:var(--mute)}
+#admin button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:10px;font-weight:600}
+#admin button.act{background:var(--acc);color:#fff;border-color:var(--acc)}
+</style>
+<div id="login"><div class="box">
+<h2>∞ Infinity Orders</h2><p id="lgSub">Log in with your own account.</p>
+<div id="lgNameWrap" style="display:none"><label>Your name (shown on orders)</label><input id="lgName" autocomplete="off"></div>
+<label>Username</label><input id="lgUser" autocapitalize="none" autocomplete="username" placeholder="e.g. somchai">
+<label>Password (min 6)</label><input id="lgPass" type="password" autocomplete="current-password">
+<button class="go" id="lgGo">Log in</button>
+<button class="alt" id="lgSwitch">First time? Create my account</button>
+<div class="msg" id="lgMsg"></div>
+</div></div>
+<div id="admin"><div class="bar"><div class="st"><b>Staff accounts</b></div><button id="adClose">Close</button></div><div id="adList"></div></div>
+
+
+<style>
+#waiter{display:none}
+#waiter.show{display:block}
+.top{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--card);border-bottom:1px solid var(--line)}
+.top label{font-size:12px;color:var(--mute);display:block;margin-bottom:3px}
+.top input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:17px}
+.tabs{position:sticky;top:calc(52px + env(safe-area-inset-top));z-index:10;background:var(--bg);display:flex;gap:8px;overflow-x:auto;padding:10px 14px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:none;border:1px solid var(--line);background:var(--card);padding:9px 16px;border-radius:999px;font-weight:600}
+.tabs button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.search{padding:0 14px 6px}
+.search input{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.sec{padding:14px 14px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);font-weight:700}
+.item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-bottom:1px solid var(--line);padding:13px 14px;min-height:54px}
+.item .n{flex:1}
+.item .p{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.item .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;font-size:22px;line-height:34px;text-align:center}
+.item .q{flex:none;min-width:22px;text-align:center;font-weight:700;color:var(--acc)}
+.empty{padding:30px 14px;text-align:center;color:var(--mute)}
+#cartbar{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:30;background:var(--acc2);color:#fff;border:0;border-radius:14px;padding:15px 16px;font-weight:700;font-size:17px;display:none;justify-content:space-between;box-shadow:0 6px 20px #0004}
+#cartbar.show{display:flex}
+#waiter .pad{height:90px}
+</style>
+<main id="waiter">
+  <div class="top">
+    <div><label for="inName">Waiter</label><input id="inName" readonly></div>
+    <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" placeholder="e.g. 12 or Beach 4"></div>
+  </div>
+  <div class="tabs" id="tabs"></div>
+  <div class="search"><input id="q" type="search" placeholder="Search the menu…" autocomplete="off"></div>
+  <div id="menuList"></div>
+  <div class="pad"></div>
+</main>
+<button id="cartbar"><span id="cbCount"></span><span id="cbTotal"></span></button>
+
+<style>
+.ov{position:fixed;inset:0;z-index:50;background:#0007;display:none;align-items:flex-end}
+.ov.show{display:flex}
+.sheet{background:var(--card);width:100%;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 14px calc(16px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 4px;font-size:19px}
+.sheet h3{margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.opt{display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;width:100%;background:var(--bg);text-align:left}
+.opt.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--bg))}
+.opt .l{flex:1}.opt .p{color:var(--mute)}
+.sheet textarea,.sheet .ni{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);resize:vertical}
+.big{width:100%;border:0;border-radius:14px;padding:15px;font-weight:700;font-size:17px;background:var(--acc);color:#fff;margin-top:14px}
+.big[disabled]{opacity:.45}
+.ghost{width:100%;border:1px solid var(--line);background:none;border-radius:14px;padding:12px;margin-top:8px}
+.line{padding:10px 0;border-bottom:1px solid var(--line)}
+.line .r{display:flex;align-items:center;gap:8px}
+.line .nm{flex:1}
+.qty{display:flex;align-items:center;gap:2px}
+.qty button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:20px}
+.qty b{min-width:26px;text-align:center}
+.line .ni{margin-top:6px;font-size:14px;padding:8px 10px}
+.tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:12px 0 0}
+.sent{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:70;background:var(--acc);color:#fff;padding:18px 26px;border-radius:16px;font-weight:700;font-size:20px;display:none;box-shadow:0 10px 30px #0006}
+.sent.show{display:block}
+</style>
+<div class="ov" id="ovItem"><div class="sheet" id="shItem"></div></div>
+<div class="ov" id="ovCart"><div class="sheet" id="shCart"></div></div>
+<div class="sent" id="sent">Order sent ✓</div>
+
+<style>
+#cashier{display:none;padding:12px}
+#cashier.show{display:block}
+.bar{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.bar .st{flex:1;color:var(--mute);font-size:14px}
+.bar button{border:1px solid var(--line);background:var(--card);padding:9px 14px;border-radius:10px;font-weight:600}
+.bar button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.ord{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--acc2);border-radius:14px;padding:12px 14px}
+.ord.done{border-left-color:var(--mute);opacity:.7}
+.ord.fresh{animation:pulse 1.2s 3}
+@keyframes pulse{50%{background:color-mix(in srgb,var(--acc2) 22%,var(--card))}}
+.ord .hd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.ord .tb{font-size:24px;font-weight:800;flex:1}
+.ord .mt{color:var(--mute);font-size:13px;text-align:right}
+.ord h4{margin:10px 0 3px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--acc)}
+.ord ul{list-style:none;margin:0;padding:0}
+.ord li{padding:3px 0;font-size:17px}
+.ord li .nt{display:block;color:var(--acc2);font-size:14px}
+.ord li .pr{float:right;color:var(--mute);font-size:14px}
+.ord .on{background:#fde68a;color:#422006;border-radius:8px;padding:6px 8px;margin-top:8px;font-size:15px}
+.ord .ft{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-weight:700;font-size:18px}
+.ord .ft small{font-weight:400;color:var(--mute);font-size:12px}
+.ord .go{border:0;background:var(--acc);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;font-size:16px}
+.ord .re{border:1px solid var(--line);background:none;border-radius:10px;padding:8px 12px}
+h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 0 8px}
+</style>
+<section id="cashier">
+  <div class="bar">
+    <div class="st" id="cStatus">Connecting…</div>
+    <button id="btnSound">🔔 Sound off</button>
+  </div>
+  <div class="grid" id="newList"></div>
+  <h2 class="sub">Already entered (last 15)</h2>
+  <div class="grid" id="doneList"></div>
+</section>
+
+<script>
+"use strict";
+/* ---------- MENU DATA ----------
+   item = [name, price|null, variants|null, options|null]
+   variants = [[label, price], ...]   options = ["choice", ...] (optional pick)  */
+const SP=["Not spicy","Medium","Spicy"];
+const PT=["Penne","Spaghetti","Tagliatelle"];
+const FL=["Classic","Mango","Strawberry","Pineapple"];
+const SF=["Shake – Classic","Shake – Mango","Shake – Strawberry","Shake – Pineapple","Frozen – Classic","Frozen – Mango","Frozen – Strawberry","Frozen – Pineapple"];
+const SB=[["Single",null],["Bottle",null]];
+const sb=(n,s,b,o)=>[n,null,[["Single",s],["Bottle",b]],o||null];
+const hi=(n,p)=>[n,null,[["Hot",p],["Iced",p+20]],null];
+const MENU=[
+{id:"thai",name:"Thai",dest:"Kitchen",secs:[
+ {t:"Thai salads",items:[["Papaya salad",150,null,SP],["Yam Nuea (beef)",250,null,SP],["Yam Koung (shrimp)",250,null,SP],["Yam Pla meuk (calamari)",250,null,SP],["Yam Talay (seafood)",250,null,SP],["Yam Salmon",300,null,SP],["Yam Vounsen",190,null,SP],["Laab Isaan style",null,[["Chicken / pork",150],["Salmon",300]],SP]]},
+ {t:"Soup",items:[["Tom Yam soup",null,[["Chicken / veggie",150],["Shrimps / seafood",200]],["Not spicy","Spicy"]],["Tom Kha soup",null,[["Chicken / veggie",150],["Shrimps / seafood",200]],["Not spicy","Spicy"]],["Tom jerd soup",150]]},
+ {t:"Thai favorite & main",items:[["Fresh spring rolls",null,[["Veggie",130],["Shrimp",160]]],["Spring rolls Thai (fried)",null,[["Veggie",130],["Shrimp",160]]],["Satay skewers",null,[["Chicken / pork",140],["Shrimp",160]]],["Fried basil with rice",null,[["Chicken / pork / veggie",180],["Shrimp / calamari / seafood",240],["Duck / beef",200]],SP],["Fried cashew nuts with rice",null,[["Chicken / pork / veggie",180],["Shrimp / calamari / seafood",240]]],["Fried sweet & sour with rice",null,[["Chicken / pork / veggie",180],["Shrimp / calamari / seafood",240]]],["Fried garlic & pepper with rice",null,[["Chicken / pork / veggie",180],["Shrimp / calamari / seafood",240],["Duck / beef",200]]],["White snapper steamed with lemongrass",350,null,SP],["White snapper stir fried sweet & sour",350]]},
+ {t:"Curry dishes",items:[["Masaman curry with rice",null,[["Chicken / pork / veggie",180],["Seafood / shrimp",240]]],["Paneng curry with rice",null,[["Chicken / pork / veggie",180],["Seafood / shrimp",240]]],["Green curry with rice",null,[["Chicken / pork / veggie",180],["Seafood / shrimp",240]]]]},
+ {t:"Noodles and rice",items:[["Fried rice",null,[["Chicken / pork / veggie",150],["Seafood / shrimp / crab",180]]],["Pad Thai",null,[["Chicken / pork / veggie",150],["Seafood / shrimp",180]]],["Pat See Yiew",null,[["Chicken / pork / veggie",150],["Seafood / shrimp",180]]],["Lad na",null,[["Chicken / pork / veggie",150],["Seafood / shrimp",180]]],["Noodle soup",null,[["Chicken / pork",150],["Shrimp / seafood",180]]],["Extra plain rice",40],["Extra fried egg",20]]}
+]},
+{id:"west",name:"Western",dest:"Kitchen",secs:[
+ {t:"Appetizers",items:[["Nachos with fresh salsa",120],["Bruschetta with mozzarella",150],["Nems (hot spring rolls)",130],["Chicken nuggets",150],["Chicken wings",160],["Deep fried Camembert",220],["Hot mozzarella cheeseball",180],["Tartare",null,[["Salmon",280],["Tuna",320]]],["Tempura",null,[["Shrimp",180],["Calamari",180],["Cauliflower",120]]],["Yakitori",null,[["Shrimp",160],["Salmon",180],["Chicken",140]]],["Handcut french fries",100],["Potato wedges",100]]},
+ {t:"Soups",items:[["Salmon cream soup",180],["Corn cream soup coconut",120]]},
+ {t:"Salads",items:[["Caesar salad",null,[["Chicken",260],["Salmon",290],["Shrimp",290]]],["Greek salad",260],["Veggie salad with sesame sauce",180],["Shrimp salad with mango",280],["Spicy seafood salad",280],["Tataki tuna with vegetables",320]]},
+ {t:"Club sandwich (with fries)",items:[["Club chicken",320],["Club tuna",320],["Club spinach",260],["Club ham & cheese",290],["Club smoked salmon",340]]},
+ {t:"Gourmet burgers (with wedges)",items:[["Chicken burger",280],["Fish burger (salmon)",320],["Beef burger",350],["Double beef burger",450],["Veggie burger",250],["Mini burger trio (beef / chicken / veggie)",380],["Extra cheese",30],["Extra bacon",30]]},
+ {t:"Panini (with veg salad)",items:[["Panini Italian classic",220],["Panini Chicken curry",220],["Panini Chorizo",260],["Panini Roasted vegetables",220],["Panini Tuna + egg",240],["Panini Bolognese",240]]},
+ {t:"Pasta",items:[["Pasta Carbonara",280,null,PT],["Pasta Seafood",320,null,PT],["Pasta Chicken with mushrooms",280,null,PT],["Pasta Bolognese",260,null,PT],["Pasta Pesto",240,null,PT],["Pasta Arabiata",240,null,PT],["Pasta Roasted vegetables",250,null,PT],["Pasta Salmon with spinach",320,null,PT],["Pasta Mushroom mix",280,null,PT],["Pasta Shrimp",300,null,PT]]},
+ {t:"Meat",items:[["Chicken breast",290],["Duck breast",420],["Beef tenderloin",320],["Pork ribs",360]]},
+ {t:"Pizza",items:[["Pizza Margherita",280],["Pizza Veggie",300],["Pizza Hawaiian",320],["Pizza Seafood",350],["Pizza Chicken",320],["Pizza Pepperoni",350],["Pizza Mexican",320],["Pizza 4 cheese",350],["Pizza Chorizo",320],["Pizza Bolognese",350],["Pizza Regina",320],["Pizza Norwegian",350]]}
+]},
+{id:"sushi",name:"Sushi",dest:"Kitchen",secs:[
+ {t:"Nigiri & gunkan",items:[["#1 Fresh salmon",45],["#2 Fresh tuna",45],["#3 Unagi",45],["#4 Shrimp",40],["#5 Smoked salmon",45],["#6 Octopus",45],["#7 Spicy salmon",40],["#8 Spicy tuna",45],["#9 Spicy unagi",45],["#10 Crab",45],["#14 Seaweed chuka",40],["#15 Spicy mussels",45]]},
+ {t:"Maki",items:[["#16 Salmon maki",180],["#17 Unagi maki",200],["#18 Tuna maki",200],["#19 Crab maki",200],["#20 Shrimp maki",180],["#21 Spicy salmon maki",180],["#22 Spicy unagi maki",200],["#23 Spicy tuna maki",200],["#24 Spicy crab maki",200],["#25 Fried salmon maki",180],["#26 Cucumber maki",120],["#27 Avocado maki",160]]},
+ {t:"Rolls (8 pcs)",items:[["#29 Crab, spicy sauce roll",280],["#30 Shrimp tempura, mango roll",260],["#31 Salmon, avocado, cucumber, mayo",280],["#32 Unagi, avocado, cucumber, mayo",290],["#33 Crab, avocado, cucumber, mayo",290],["#35 Salmon, cream cheese",290],["#36 Spicy salmon, tamago, tobiko, cheese",290],["#37 Salmon, cream cheese, cucumber",320],["#38 Tomato, cucumber, lettuce, pepper, mayo",170],["#39 Unagi, tobiko, lettuce, tamago",340],["#40 Smoked salmon, cheese, tobiko, sesame",320],["#41 Salmon, cheese, tobiko, sesame",280],["#42 Fried salmon, lettuce, cheese, tobiko",270],["#46 Grilled salmon, unagi, tobiko, cheese",350],["#47 Salmon teriyaki, lettuce, cheese",320],["#50 Salmon, avocado, sesame",270],["#51 Tuna, avocado, sesame",290],["#52 Smoked salmon, cheese, avocado, sesame",290],["#53 Tuna, spicy sauce, tobiko",290],["#54 Crab, tobiko, avocado, spicy sauce",290],["#55 Shrimp tempura, mango, cheese",290],["#56 Avocado, cucumber, sesame",180],["#57 Shrimp tempura, lettuce, mayo",260],["#58 Shrimp tempura, avocado, spicy sauce",290],["#59 Avocado, tomato, lettuce, cheese",240],["#60 Shrimp tempura, tobiko, salmon",320],["#61 Salmon, cream cheese, crab, avocado",320],["#62 Tuna, mackerel, tobiko",350],["#63 Salmon, cream cheese, seaweed chuka",280],["#64 Tuna, avocado, lettuce, tuna shavings",320],["#65 Salmon, tobiko, spicy sauce",300],["#67 Smoked salmon, cheese, cucumber, sesame",280],["#74 Tartare tuna, capers, spring onion",290],["#75 Avocado, cucumber, carrot, lettuce",220]]},
+ {t:"Tempura rolls & specials",items:[["#44 Tempura roll salmon, cheese, avocado",320],["#45 Tempura roll crab, cheese, avocado",350],["#66 Tempura roll salmon, crab, avocado, spicy",350],["#49 Crispy shrimp tempura, salmon, thai mango",350]]},
+ {t:"Sashimi, soup, salads",items:[["#34s Sashimi salmon",150],["#34t Sashimi tuna",180],["#34u Sashimi unagi",200],["#43 Chuka salad, sesame sauce",150],["#48 Miso soup",null,[["Tofu",150],["Shrimp",180],["Salmon",190]]],["#91 Edamame",160],["#92 Spicy edamame",160],["#93 Cucumber, seaweed, sesame",160]]},
+ {t:"Bowls & chef special",items:[["#94 Bowl tuna, sesame oil",350],["#95 Bowl salmon, soya",350],["#96 Bowl tuna, soya",350],["#97 Bowl salmon, tuna",350],["#98 Sushi donut",270],["#99 Sushi burger",350],["#101 Tartare mix",350],["#102 Tataki salmon",350]]},
+ {t:"Spring rolls (price to check)",items:[["Spring roll avocado, cheese, lettuce",null],["Spring roll avocado, crab, spicy sauce",null],["Spring roll cucumber, cheese, lettuce",null],["Spring roll shrimp, avocado, lettuce",null],["Spring roll shrimp, tobiko, spicy sauce",null],["Spring roll salmon tempura, avocado, tobiko",null],["Spring roll salmon, avocado, lettuce",null],["Spring roll salmon, lettuce",null],["Spring roll salmon, avocado, spicy sauce",null],["Spring roll tuna, avocado, lettuce",null],["Spring roll tuna, cucumber, avocado",null],["Spring roll tuna, avocado, spicy sauce",null],["Spring roll shrimp, lettuce, peanuts",null]]},
+ {t:"Sets (price to check)",items:[["#72 Eden set",null],["#73 Godzilla set",null],["#100 Unagi set",null],["#68 Salmon set",null],["#70 Full moon set",null],["#71 Infinity set",null]]}
+]},
+{id:"drinks",name:"Drinks",dest:"Bar",secs:[
+ {t:"Signature cocktails",items:[["Infinity Sunset",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Red Square",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Trip to Mexico",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Happiness Life",null,[["Non-alcoholic",140],["+ Rum Bacardi",280]]],["Green Power",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Summer Snow",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Coco Loco (in a coconut)",290]]},
+ {t:"Classic cocktails",items:[["Espresso Martini",250],["Spritz Aperol",290],["Russian Spring Punch",290],["Black Russian",250],["White Russian",250],["Orgasm",250],["Irish Coffee",250,null,["Hot","Cold"]],["Azteque",250],["Mojito",250,null,FL],["Pina Colada",250],["Hurricane",250],["Zombie",250],["Daiquiri",250,null,SF],["Mai Tai",250],["Sex on the Beach",250],["Caipirinha",250,null,FL],["Caipiroska",250,null,FL],["Cosmopolitan",250],["Bloody Mary",250],["Whisky Sour",250],["Margarita",250,null,SF],["Tequila Sunrise",250],["Singapore Sling",250],["Bramble",250],["Long Island",290,null,["Coke","Ice tea peach"]],["Sangria red wine",300],["Sangria white wine",300]]},
+ {t:"Shooters",items:[["B-52 (fire)",160],["B-55 (fire)",160],["Clouds (fire)",160],["Green Shake (fire)",160],["Quarto Porte",150],["Hot Shot",150],["Tiramisu shooter",150],["Apachi",150],["Red Dog",150],["Green Mexican",150],["Russo-Japanese War",150],["Bruce Lee",150],["Set for friends (4 shooters)",400,null,["Infinity set","Liquid Cocaine set","Kamikadze set","Night Beauty set"]]]},
+ {t:"Rum",items:[sb("Bacardi",130,2200),sb("Chalong Bay",130,2200),sb("Captain Morgan",130,2200),sb("Havana Club 3 anos",150,2800),sb("Havana Club 7 anos",260,4800)]},
+ {t:"Vodka",items:[sb("Smirnoff",130,2200),sb("Stolichnaya",130,2200),sb("Absolut",150,2600),sb("Grey Goose",230,4900),sb("Belvedere",230,4900),["Belvedere Mathusalem 6L",32000]]},
+ {t:"Gin",items:[sb("Gordon's",130,2200),sb("Tanqueray",180,3200),sb("Bombay Sapphire",180,3200),sb("Hendricks",280,4900)]},
+ {t:"Tequila",items:[sb("Sierra",130,2200),sb("Herradura Blanco",240,4200),["Tequila Rose",100]]},
+ {t:"Whisky",items:[sb("J&B",130,2200),sb("Johnnie Walker Red",130,2200),sb("Heaven Hill",130,2200),sb("Wild Turkey",180,3000),sb("Jim Beam",180,3000),sb("Jack Daniels",220,3900),sb("Johnnie Walker Black",220,4250),sb("Chivas Regal 12",220,4250),["Glenfiddich 15 years",400],["The Balvenie 15 years",550],["Mixer (+50)",50]]},
+ {t:"Aperitifs, liqueurs, cognac",items:[["Martini Dry / Bianco / Rosso",130,null,["Dry","Bianco","Rosso"]],["Pastis",120],["Ricard",140],["Campari (orange or soda)",220,null,["Orange","Soda water"]],["Porto Tio Pepe",130],["Amaretto",160],["Limoncello",160],["Green Pepermint",160],["Sambuca",160],["Malibu on the rocks",140],["Baileys",180],["Jagermeister",180],["Cointreau",180],["Absinthe 70%",350],["Camus VSOP",320]]},
+ {t:"Wine by glass",items:[["Glass white Familia Correa Lisoni Chardonnay",190],["Glass white Les Solstices Sauvignon",210],["Glass red Outstation Shiraz Cabernet",190],["Glass rosé Les Pins d'Aubanne",190],["Glass Prosecco",220]]},
+ {t:"Wine by bottle",items:[["White Familia Correa Lisoni Chardonnay",990],["White Les Solstices Sauvignon",1050],["White Torresela Pinot Grigio",1190],["White Pa Road Marlborough Sauvignon",1350],["White Jean Marc Brocard Chablis",1750],["Rosé Les Pins d'Aubanne",990],["Rosé Domaine Fontval",1290],["Rosé Cuvée Désir",1450],["Red Outstation Shiraz Cabernet",990],["Red Ropiteau Pinot noir",1450],["Prosecco bottle",1290],["Laurent Perrier Champagne",5900],["Moët & Chandon Champagne",6400],["Ruinart Champagne",6900]]},
+ {t:"Beer, cider, alcopops",items:[["Singha",100],["Chang",100],["Tiger",100],["Leo",100],["Heineken",140],["San Miguel Light",140],["Corona",250],["Hoegaarden",250],["Magners",250],["White Claw",140],["Bacardi Breezer",140],["Smirnoff Ice",140],["Moos Apple Cider",140]]},
+ {t:"Water & soda",items:[["Mineral water",40],["Soda water",40],["Evian",100],["Perrier",120],["San Pellegrino 50cl",180],["Coke",50],["Diet Coke",50],["Coke Zero",50],["Sprite",50],["Fanta",50],["Ice tea peach",50],["Ice tea lemon",50],["Thai Red Bull",50],["Schweppes tonic",50],["Schweppes manao",50],["Ginger ale",50],["European Red Bull",140]]},
+ {t:"Coffee & tea",items:[hi("Espresso",80),hi("Americano",80),["Iced coffee",80],hi("Macchiato freddo / caldo",120),hi("Cappuccino",140),hi("Latte macchiato",140),hi("Lemon Lipton tea",80),hi("Moroccan tea with fresh mint",140)]},
+ {t:"Juices, shakes, lemonade",items:[["Fruit juice",100,null,["Orange","Pineapple","Apple","Strawberry","Cranberry","Mango","Tomato"]],["Fresh fruit juice",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry"]],["Fresh fruit shake",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Milk shake / yogurt shake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Fresh coconut",100],["Homemade lemonade",120,null,["Pineapple with basil","Ginger with orange","Berry mix"]]]},
+ {t:"Other",items:[["Cigarettes Camel Blue",100],["Cigarettes Camel Yellow",100],["Shisha",800,null,["Apple","Strawberry","Mint","Grape"]]]}
+]}
+];
+
+/* ---------- helpers ---------- */
+const $=id=>document.getElementById(id);
+function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k]);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
+const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
+const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const state={mode:"waiter",cat:0,q:"",cart:[],db:null,sending:false};
+
+/* ---------- mode / banner ---------- */
+function banner(msg){const b=$("banner");b.textContent=msg||"";b.classList.toggle("show",!!msg)}
+function setMode(m){state.mode=m;$("waiter").classList.toggle("show",m==="waiter");$("cashier").classList.toggle("show",m==="cashier");document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));updateCartBar();if(location.hash!=="#"+m)history.replaceState(null,"","#"+m)}
+document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
+
+/* ---------- waiter: menu ---------- */
+function lineKey(it,variant,opt){return [it.n,variant||"",opt||""].join("|")}
+function qtyOf(name){return state.cart.filter(l=>l.base===name).reduce((s,l)=>s+l.qty,0)}
+function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.append(el("button",{class:i===state.cat?"on":"",text:c.name,onclick:()=>{state.cat=i;renderTabs();renderMenu();window.scrollTo(0,0)}})))}
+function renderMenu(){
+  const list=$("menuList");list.textContent="";
+  const q=state.q.trim().toLowerCase();
+  const cats=q?MENU:[MENU[state.cat]];
+  let n=0;
+  for(const c of cats){for(const s of c.secs){
+    const items=s.items.filter(it=>!q||it[0].toLowerCase().includes(q)||s.t.toLowerCase().includes(q));
+    if(!items.length)continue;
+    list.append(el("div",{class:"sec",text:q?c.name+" · "+s.t:s.t}));
+    for(const it of items){n++;
+      const price=it[1]!=null?fmt(it[1]):(it[2]?"from "+fmt(Math.min(...it[2].map(v=>v[1]).filter(x=>x!=null))):"price ?");
+      const qn=qtyOf(it[0]);
+      list.append(el("button",{class:"item",onclick:()=>pickItem(c,it)},el("span",{class:"n",text:it[0]}),qn?el("span",{class:"q",text:"×"+qn}):null,el("span",{class:"p",text:price}),el("span",{class:"plus",text:"+"})));
+    }}}
+  if(!n)list.append(el("div",{class:"empty",text:"Nothing found"}));
+}
+function addLine(c,it,variant,price,opt,note){
+  const key=lineKey({n:it[0]},variant,opt);
+  const ex=!note&&state.cart.find(l=>l.key===key&&!l.note);
+  if(ex)ex.qty++;else state.cart.push({key,base:it[0],name:it[0],variant:variant||"",opt:opt||"",price,qty:1,note:note||"",dest:c.dest});
+  updateCartBar();renderMenu();
+}
+function pickItem(c,it){
+  if(!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
+  let vi=it[2]?0:-1,oi=-1;
+  const sh=$("shItem");
+  const draw=()=>{
+    sh.textContent="";
+    sh.append(el("h2",{text:it[0]}));
+    if(it[2]){sh.append(el("h3",{text:"Choose"}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
+    if(it[3]){sh.append(el("h3",{text:"Option"}));it[3].forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===oi?" on":""),onclick:()=>{oi=oi===i?-1:i;draw()}},el("span",{class:"l",text:o}))))}
+    sh.append(el("h3",{text:"Note for kitchen / bar"}));
+    const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
+    sh.append(el("button",{class:"big",text:"Add to order",onclick:()=>{const v=it[2]?it[2][vi]:null;addLine(c,it,v?v[0]:"",v?v[1]:it[1],oi>=0?it[3][oi]:"",(sh._note||"").trim());closeOv("ovItem")}}));
+    sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
+  };
+  sh._note="";draw();openOv("ovItem");
+}
+function openOv(id){$(id).classList.add("show")}
+function closeOv(id){$(id).classList.remove("show")}
+["ovItem","ovCart"].forEach(id=>$(id).addEventListener("click",e=>{if(e.target.id===id)closeOv(id)}));
+
+/* ---------- waiter: cart ---------- */
+const cartTotal=()=>state.cart.reduce((s,l)=>s+(l.price||0)*l.qty,0);
+const cartCount=()=>state.cart.reduce((s,l)=>s+l.qty,0);
+function updateCartBar(){const n=cartCount();const b=$("cartbar");b.classList.toggle("show",n>0&&state.mode==="waiter");$("cbCount").textContent=n+(n>1?" items":" item")+" · view order";$("cbTotal").textContent=fmt(cartTotal())}
+$("cartbar").addEventListener("click",openCart);
+function lineLabel(l){return l.name+(l.variant?" ("+l.variant+")":"")+(l.opt?" – "+l.opt:"")}
+function openCart(){
+  const sh=$("shCart");sh.textContent="";
+  const table=$("inTable").value.trim();
+  sh.append(el("h2",{text:"Order"+(table?" · Table "+table:"")}));
+  const box=el("div");sh.append(box);
+  const tot=el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{id:"cartTot",text:fmt(cartTotal())}));
+  const onote=el("textarea",{rows:"2",placeholder:"Note for the whole order (optional)"});onote.value=sh._onote||"";onote.addEventListener("input",()=>{sh._onote=onote.value});
+  const send=el("button",{class:"big",text:"Send order",onclick:()=>sendOrder(sh)});
+  const drawLines=()=>{
+    box.textContent="";
+    if(!state.cart.length){closeOv("ovCart");updateCartBar();renderMenu();return}
+    state.cart.forEach((l,i)=>{
+      const qv=el("b",{text:String(l.qty)});
+      const ni=el("input",{class:"ni",placeholder:"Note",value:l.note});ni.addEventListener("input",()=>{l.note=ni.value});
+      box.append(el("div",{class:"line"},
+        el("div",{class:"r"},el("span",{class:"nm",text:lineLabel(l)}),
+          el("div",{class:"qty"},el("button",{text:"−",onclick:()=>{l.qty--;if(l.qty<=0)state.cart.splice(i,1);afterChange()}}),qv,el("button",{text:"+",onclick:()=>{l.qty++;afterChange()}}))),
+        ni));
+    });
+  };
+  const afterChange=()=>{drawLines();$("cartTot").textContent=fmt(cartTotal());updateCartBar();renderMenu()};
+  drawLines();sh.append(tot,el("h3",{text:"Order note"}),onote,send,el("button",{class:"ghost",text:"Keep adding items",onclick:()=>closeOv("ovCart")}),el("button",{class:"ghost",text:"Clear order",onclick:()=>{state.cart=[];afterChange()}}));
+  openOv("ovCart");
+}
+async function sendOrder(sh){
+  const table=$("inTable").value.trim(),name=state.me&&state.me.name;
+  if(!table){alert2("Please enter the table first.");return}
+  if(!state.me||!state.me.active){alert2("Account not active yet.");return}
+  if(state.sending||!state.cart.length)return;
+  state.sending=true;
+  const row={table_no:table,server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
+    items:state.cart.map(l=>({name:lineLabel(l),qty:l.qty,price:l.price==null?null:l.price,note:l.note||"",dest:l.dest})),
+    total:cartTotal()};
+  try{
+    const {error}=await SUPA.from("food_orders").insert(row);if(error)throw error;
+    state.cart=[];sh._onote="";closeOv("ovCart");updateCartBar();renderMenu();
+    $("inTable").value="";store.set("inf_table","");
+    const s=$("sent");s.classList.add("show");setTimeout(()=>s.classList.remove("show"),1800);
+  }catch(e){alert2("Could not send ("+(e&&(e.message||e.code)||"error")+"). Try again.")}
+  state.sending=false;
+}
+function alert2(msg){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},3500)}
+
+/* ---------- cashier ---------- */
+let orders=[],firstSnap=true,soundOn=false,actx=null,freshIds=new Set();
+function beep(){if(!soundOn||!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+.25)}catch(e){}}
+$("btnSound").addEventListener("click",()=>{soundOn=!soundOn;if(soundOn){try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}beep()}$("btnSound").classList.toggle("on",soundOn);$("btnSound").textContent=soundOn?"🔔 Sound on":"🔔 Sound off"});
+function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago"}
+function orderCard(o){
+  const d=o.data;const done=d.status==="done";
+  const items=Array.isArray(d.items)?d.items:[];
+  const card=el("div",{class:"ord"+(done?" done":"")+(freshIds.has(o.id)?" fresh":"")});
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt",text:(d.server||"")+" · "+ago(d.createdAt)})));
+  for(const dest of ["Kitchen","Bar"]){
+    const its=items.filter(i=>i.dest===dest);if(!its.length)continue;
+    card.append(el("h4",{text:dest}));
+    const ul=el("ul");its.forEach(i=>ul.append(el("li",null,el("span",{class:"pr",text:i.price==null?"price ?":fmt(i.price*i.qty)}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null)));
+    card.append(ul);
+  }
+  if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
+  const missing=items.some(i=>i.price==null);
+  const ft=el("div",{class:"ft"},el("span",null,fmt(d.total),missing?el("small",{text:" + unpriced items"}):null));
+  if(done)ft.append(el("button",{class:"re",text:"Reopen",onclick:()=>setStatus(o.id,"new")}));
+  else ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setStatus(o.id,"done")}));
+  card.append(ft);return card;
+}
+async function setStatus(id,status){try{const {error}=await SUPA.from("food_orders").update({status,done_at:new Date().toISOString()}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
+function renderCashier(){
+  const nl=$("newList"),dl=$("doneList");nl.textContent="";dl.textContent="";
+  const news=orders.filter(o=>o.data.status!=="done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const dones=orders.filter(o=>o.data.status==="done").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,15);
+  if(!news.length)nl.append(el("div",{class:"empty",text:"No new orders"}));
+  news.forEach(o=>nl.append(orderCard(o)));
+  dones.forEach(o=>dl.append(orderCard(o)));
+  $("cStatus").textContent=news.length?news.length+" order"+(news.length>1?"s":"")+" waiting":"All clear";
+}
+setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
+const toOrder=r=>({id:r.id,data:{table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,items:r.items,total:r.total}});
+let pollT=null,chan=null;
+async function pull(){
+  const {data,error}=await SUPA.from("food_orders").select("*").order("created_at",{ascending:false}).limit(150);
+  if(error){$("cStatus").textContent="Connection problem";return}
+  const next=data.map(toOrder);
+  if(!firstSnap){let nw=false;next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&o.data.status!=="done"){nw=true;freshIds.add(o.id)}});if(nw){beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
+  firstSnap=false;orders=next;renderCashier();
+}
+function subscribe(){
+  pull();clearInterval(pollT);pollT=setInterval(pull,6000);
+  try{if(chan)SUPA.removeChannel(chan);chan=SUPA.channel("fo").on("postgres_changes",{event:"*",schema:"public",table:"food_orders"},()=>pull()).subscribe()}catch(e){}
+}
+/* ---------- init ---------- */
+$("inTable").value=store.get("inf_table");
+$("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
+$("q").addEventListener("input",e=>{state.q=e.target.value;renderMenu()});
+renderTabs();renderMenu();
+setMode(location.hash==="#cashier"?"cashier":"waiter");
+addEventListener("hashchange",()=>setMode(location.hash==="#cashier"?"cashier":"waiter"));
+
+/* ---------- accounts ---------- */
+const SUPA=supabase.createClient("https://adjiuhrqcnyjplcuxjre.supabase.co","sb_publishable_KmFExiyvz05rV90nfoc_LQ_UFkdIhJO");
+let signup=false;
+const slug=u=>u.trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
+const mail=u=>slug(u)+"@staff.infinity-beach.club";
+function lgMsg(t,ok){const m=$("lgMsg");m.textContent=t||"";m.classList.toggle("ok",!!ok)}
+function setSignup(v){signup=v;$("lgNameWrap").style.display=v?"block":"none";$("lgGo").textContent=v?"Create my account":"Log in";$("lgSwitch").textContent=v?"I already have an account":"First time? Create my account";lgMsg("")}
+$("lgSwitch").onclick=()=>setSignup(!signup);
+$("lgGo").onclick=async()=>{
+  const u=$("lgUser").value,p=$("lgPass").value,n=$("lgName").value.trim();
+  if(slug(u).length<2){lgMsg("Enter your username.");return}
+  if(p.length<6){lgMsg("Password: at least 6 characters.");return}
+  if(signup&&!n){lgMsg("Enter your name.");return}
+  lgMsg("…",true);
+  if(signup){
+    const {data,error}=await SUPA.auth.signUp({email:mail(u),password:p,options:{data:{name:n}}});
+    if(error){lgMsg(error.message);return}
+    if(!data.session){lgMsg("Account created, but it needs to be confirmed by the manager.",true);return}
+  }else{
+    const {error}=await SUPA.auth.signInWithPassword({email:mail(u),password:p});
+    if(error){lgMsg("Wrong username or password.");return}
+  }
+  start();
+};
+$("btnOut").onclick=async()=>{await SUPA.auth.signOut();location.reload()};
+async function start(){
+  const {data:{session}}=await SUPA.auth.getSession();
+  if(!session){$("login").classList.add("show");return}
+  const uid=session.user.id;
+  let {data:me}=await SUPA.from("staff").select("*").eq("id",uid).maybeSingle();
+  if(!me){
+    const nm=(session.user.user_metadata&&session.user.user_metadata.name)||"Staff";
+    await SUPA.from("staff").insert({id:uid,name:nm});
+    ({data:me}=await SUPA.from("staff").select("*").eq("id",uid).maybeSingle());
+  }
+  state.me=me;$("btnOut").style.display="";
+  if(!me||!me.active){
+    $("login").classList.add("show");$("lgNameWrap").style.display="none";$("lgUser").parentElement;
+    $("lgSub").textContent="Hello "+(me?me.name:"")+" – your account is waiting for the manager to activate it. Try again in a moment.";
+    $("lgGo").textContent="Check again";$("lgGo").onclick=()=>location.reload();$("lgSwitch").style.display="none";$("lgUser").style.display=$("lgPass").style.display="none";
+    document.querySelectorAll("#login label").forEach(l=>l.style.display="none");return}
+  $("login").classList.remove("show");
+  $("inName").value=me.name;
+  if(me.is_admin){$("btnStaff").style.display="";$("btnStaff").onclick=openAdmin}
+  banner("");subscribe();
+}
+async function openAdmin(){
+  $("admin").classList.add("show");const L=$("adList");L.textContent="Loading…";
+  const {data}=await SUPA.from("staff").select("*").order("created_at",{ascending:false});
+  L.textContent="";
+  (data||[]).forEach(r=>{
+    const b=el("button",{class:r.active?"act":"",text:r.active?"Active ✔":"Activate",onclick:async()=>{
+      if(r.id===state.me.id)return;
+      await SUPA.from("staff").update({active:!r.active}).eq("id",r.id);openAdmin()}});
+    L.append(el("div",{class:"row"},el("b",{text:r.name}),el("small",{text:r.is_admin?"manager":""}),b));
+  });
+}
+$("adClose").onclick=()=>$("admin").classList.remove("show");
+if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+start();
+</script>
