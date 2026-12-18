@@ -283,6 +283,19 @@ const MENU=[
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
 function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k]);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
+/* sushi: sort by number, show ranges, split big sections */
+(function(){const sc=MENU.find(c=>c.id==="sushi");if(!sc)return;
+const num=it=>{const m=/^#(\d+)([a-z]*)/.exec(it[0]);return m?[parseInt(m[1],10),m[2]]:null};
+const out=[];
+sc.secs.forEach(sec=>{
+  const its=sec.items.slice();
+  if(!its.length||!its.every(num)){out.push(sec);return}
+  its.sort((x,y)=>{const a=num(x),b=num(y);return a[0]-b[0]||a[1].localeCompare(b[1])});
+  const base=sec.t.replace(/ \(.*\)$/,"");
+  for(let i=0;i<its.length;i+=12){const ch=its.slice(i,i+12);
+    out.push({t:base+" #"+num(ch[0])[0]+"–"+num(ch[ch.length-1])[0],items:ch})}
+});
+sc.secs=out})();
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const state={mode:"waiter",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
