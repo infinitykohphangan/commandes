@@ -220,6 +220,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .ir button{flex:none;min-width:96px;border:0;background:var(--acc);color:#fff;border-radius:12px;padding:14px 12px;font-weight:800;font-size:16px}
 .ir button.dn{background:#16a34a}
 .ord.waitp{opacity:.6;border-left-color:#16a34a}
+.ord .ir.gone{opacity:.6;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ord .allr{width:100%;margin-top:8px;border:1px solid var(--acc);background:none;color:var(--acc);border-radius:12px;padding:12px;font-weight:800;font-size:16px}
 .tools{display:flex;gap:8px;padding:0 14px 8px}
 .tools button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:15px}
@@ -533,15 +534,18 @@ function stationItems(o){
   return items.map((it,ix)=>({it,ix})).filter(({it})=>it.dest===state.station&&(state.station!=="Kitchen"||state.kcat==="all"||it.cat===state.kcat));
 }
 const hasStn=o=>state.station==="all"||stationItems(o).length>0;
-function stationCard(o){
-  const d=o.data;const mine=stationItems(o).filter(({it})=>iState(o,it)!=="picked");
-  if(!mine.some(({it})=>{const x=iState(o,it);return x==="new"||x==="ready"}))return null;
+function stationCard(o,gone){
+  const d=o.data;const mine=stationItems(o);
+  if(!mine.length)return null;
+  const active=mine.some(({it})=>{const x=iState(o,it);return x==="new"||x==="ready"});
+  if(gone?active:!active)return null;
   const pend=mine.filter(({it})=>iState(o,it)==="new");
   const mins=Math.round((Date.now()-d.createdAt)/60000),late=pend.length&&mins>=LATE_MIN;
-  const card=el("div",{class:"ord"+(pend.length?"":" waitp")+(late?" late":"")+(freshIds.has(o.id)?" fresh":"")});
+  const card=el("div",{class:"ord"+(gone?" done":pend.length?"":" waitp")+(late?" late":"")+(freshIds.has(o.id)?" fresh":"")});
   card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
     if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},it.qty+"× "+it.name+" – CANCELLED")));return}
+    if(st==="picked"){card.append(el("div",{class:"ir gone"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),el("span",{class:"bd picked",text:"GONE ✔"})));return}
     card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
       el("button",{class:st==="ready"?"dn":"",text:st==="ready"?"✔ Ready":"Ready",onclick:()=>setItems(o.id,[ix],st==="ready"?"new":"ready")})))});
   if(pend.length>1)card.append(el("button",{class:"allr",text:"All ready ("+pend.length+")",onclick:()=>setItems(o.id,pend.map(x=>x.ix),"ready")}));
@@ -577,20 +581,25 @@ function renderCashier(){
   const lists={new:$("newList"),done:$("prepList"),ready:$("readyList"),served:$("doneList")};
   Object.values(lists).forEach(l=>l.textContent="");
   const stn=state.station!=="all";
-  ["hPrep","hReady","hDone"].forEach(id=>{const e=$(id);if(e)e.style.display=stn?"none":""});
+  ["hPrep","hReady"].forEach(id=>{const e=$(id);if(e)e.style.display=stn?"none":""});
+  {const e=$("hDone");if(e){e.style.display=stn?"none":"";e.textContent="Already gone (last 40)"}}
   if(stn){
-    const cards=orders.filter(o=>o.data.status!=="served"||true).sort((a,b)=>a.data.createdAt-b.data.createdAt).map(o=>({o,c:stationCard(o)})).filter(x=>x.c);
+    const newest=orders.slice().sort((a,b)=>b.data.createdAt-a.data.createdAt);
+    const cards=newest.map(o=>({o,c:stationCard(o)})).filter(x=>x.c);
     cards.sort((a,b)=>(a.c.classList.contains("waitp")?1:0)-(b.c.classList.contains("waitp")?1:0));
     if(!cards.length)lists.new.append(el("div",{class:"empty",text:"Nothing to prepare 👌"}));
     cards.forEach(x=>lists.new.append(x.c));
+    const gone=newest.map(o=>stationCard(o,true)).filter(Boolean).slice(0,40);
+    const hd=$("hDone");if(hd){hd.style.display=gone.length?"":"none";hd.textContent="Already gone (last "+gone.length+")"}
+    gone.forEach(c=>lists.served.append(c));
     const n=cards.filter(x=>!x.c.classList.contains("waitp")).length;
     $("cStatus").textContent=n?n+" order"+(n>1?"s":"")+" to prepare":"All clear";
     return;
   }
   const by=st=>orders.filter(o=>o.data.status===st);
-  const news=by("new").sort((a,b)=>a.data.createdAt-b.data.createdAt);
-  const prep=by("done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
-  const rdy=by("ready").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const news=by("new").sort((a,b)=>b.data.createdAt-a.data.createdAt);
+  const prep=by("done").sort((a,b)=>b.data.createdAt-a.data.createdAt);
+  const rdy=by("ready").sort((a,b)=>b.data.createdAt-a.data.createdAt);
   const served=by("served").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,40);
   if(!news.length)lists.new.append(el("div",{class:"empty",text:"No new orders"}));
   news.forEach(o=>lists.new.append(orderCard(o)));
