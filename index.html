@@ -250,6 +250,14 @@ li.vd,.ir.vd .tx{text-decoration:line-through;color:var(--mute)}
 .sold input,#adMenu input,#adMenu select{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;margin:4px 0}
 .so{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}
 h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 0 8px}
+/* one full-width order per row on the order screens, bigger on tablets */
+#cashier .grid{grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){#cashier .ord{zoom:1.25}}
+.ir .tx,.ord li{min-width:0;overflow-wrap:anywhere}
+.ord .tb{white-space:nowrap}
+.ord .mt{min-width:0}
+header{flex-wrap:wrap}
+header h1{white-space:nowrap}
 </style>
 <section id="cashier">
   <div class="bar">
@@ -350,7 +358,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-18",LATE_MIN=15;
+const VER="2026-12-22-19",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
