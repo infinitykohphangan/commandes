@@ -411,7 +411,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-35",LATE_MIN=15;
+const VER="2026-12-22-36",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1276,6 +1276,10 @@ async function checkUpdate(){
     if(tried===m[1])return;
     const busy=state.cart.length||document.querySelector(".ov.show");
     if(busy){banner("New version ready – it will load when you finish this order");return}
+    // tablets (cashier / kitchen / bar): a reload mutes the sound until someone touches the screen,
+    // so while the sound works they only update at night (4h-8h) or when the app is reopened
+    const h=new Date().getHours();
+    if(state.mode==="cashier"&&audioCtx&&audioCtx.state==="running"&&(h<4||h>=8))return;
     try{sessionStorage.setItem("inf_upd",m[1])}catch(e){}
     location.replace(location.pathname+"?v="+m[1]+location.hash);
   }catch(e){}
