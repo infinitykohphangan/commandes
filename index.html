@@ -358,7 +358,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-19",LATE_MIN=15;
+const VER="2026-12-22-20",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -566,8 +566,8 @@ const allIdx=o=>(Array.isArray(o.data.items)?o.data.items:[]).map((_,i)=>i);
 function renderStations(){
   const t=$("stnTabs");t.textContent="";
   [["all","Cashier (all)"],["Kitchen","Kitchen"],["Bar","Bar"]].forEach(([k,l])=>t.append(el("button",{class:state.station===k?"on":"",text:l,onclick:()=>{state.station=k;state.mode="cashier";syncHash();renderStations();renderCashier()}})));
-  const c=$("catTabs");c.textContent="";c.style.display="none";
-  [["all","All food"],["thai","Thai"],["west","Western"],["sushi","Sushi"]].forEach(([k,l])=>c.append(el("button",{class:state.kcat===k?"on":"",text:l,onclick:()=>{state.kcat=k;renderStations();renderCashier()}})));
+  const c=$("catTabs");c.textContent="";c.style.display=state.station==="Kitchen"?"":"none";
+  [["all","All food"],["thai","Thai"],["west","Western"],["sushi","Sushi"]].forEach(([k,l])=>c.append(el("button",{class:state.kcat===k?"on":"",text:l,"data-k":k,"data-l":l,onclick:()=>{state.kcat=k;renderStations();renderCashier()}})));
   syncHash();
 }
 function stationItems(o){
@@ -645,6 +645,8 @@ function renderCashier(){
     if(!cards.length)lists.new.append(el("div",{class:"empty",text:"Nothing to prepare 👌"}));
     cards.forEach(c=>lists.new.append(c));
     const n=list.filter(o=>stationItems(o).some(({it})=>iState(o,it)==="new")).length;
+    // number of dishes waiting on each tab, so nothing is missed behind a filter
+    if(state.station==="Kitchen")$("catTabs").querySelectorAll("button").forEach(b=>{const k=b.getAttribute("data-k");let q=0;list.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach(i=>{if(i.dest==="Kitchen"&&(k==="all"||i.cat===k)&&iState(o,i)==="new")q+=i.qty}));b.textContent=b.getAttribute("data-l")+(q?" ("+q+")":"")});
     $("cStatus").textContent=n?n+" order"+(n>1?"s":"")+" to prepare":"All clear";
     return;
   }
@@ -659,6 +661,8 @@ const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.
 let pollT=null,chan=null,alerted=new Set(),audioCtx=null;
 function ensureAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch(e){}}
 addEventListener("pointerdown",()=>{ensureAudio();setTimeout(checkReady,50)});
+const autoSound=()=>{ensureAudio();if(audioCtx)audioCtx.onstatechange=()=>{$("snd").style.display=audioCtx.state==="running"?"none":"block"}};
+autoSound();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")autoSound()});
 function tone(f,t,d,type){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),c=audioCtx.createDynamicsCompressor();o.type=type||"square";o.frequency.value=f;const T=audioCtx.currentTime+t;g.gain.setValueAtTime(1,T);g.gain.setValueAtTime(1,T+d*.8);g.gain.linearRampToValueAtTime(0,T+d);o.connect(g);g.connect(c);c.connect(audioCtx.destination);o.start(T);o.stop(T+d+.02)}
 function loud(kind){
   if(!audioCtx)return;
