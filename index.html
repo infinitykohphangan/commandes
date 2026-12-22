@@ -44,7 +44,10 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <div id="snd" style="display:none;background:#f59e0b;color:#1d1d1b;padding:10px 14px;font-weight:700;font-size:15px">🔇 Tap anywhere on the screen to turn the sound on</div>
 <style>
 .hbtn{border:1px solid #555;background:none;color:var(--hdrink);border-radius:8px;padding:6px 10px;font-size:13px}
-#ready{position:sticky;top:50px;z-index:30}
+#ready{position:sticky;top:50px;z-index:30;max-height:45vh;overflow:auto}
+#ready .cy{display:flex;align-items:center;gap:10px;background:#1d4ed8;color:#fff;padding:10px 14px;border-bottom:1px solid #fff5}
+#ready .cy span{flex:1}#ready .cy b{display:block;font-size:16px}#ready .cy small{font-size:14px;opacity:.9}
+#ready .cy button{border:0;background:#fff;color:#1d4ed8;border-radius:10px;padding:10px 14px;font-weight:800;font-size:16px}
 #ready .rd{display:flex;align-items:center;gap:10px;background:#16a34a;color:#fff;padding:14px;font-size:18px;font-weight:800;animation:flash 1s infinite alternate}
 #ready .rd span{flex:1}
 #ready .rd button{border:0;background:#fff;color:#166534;border-radius:10px;padding:10px 14px;font-weight:800;font-size:16px}
@@ -314,6 +317,7 @@ const grp=(title,list,extra)=>Object.assign(list,{title,req:true},extra||{});
 const EGG=grp("Eggs",["Fried","Scrambled","Boiled","Poached","Omelette"]);
 const EGG2=grp("Egg",["Poached","Fried"]);
 const DRK=grp("Included drink",["Espresso","Americano","Tea","Orange juice"],{drink:true});
+const ICE=["Belgian Chocolate","White Choc, Raspberry & Almond","Organic Vanilla","Tropical","Strawberry","Lemon","Salted Caramel","Coconut"];
 const sb=(n,s,b,o)=>[n,null,[["Single",s],["Bottle",b]],o||null];
 const hi=(n,p)=>[n,null,[["Hot",p],["Iced",p+20]],null];
 const MENU=[
@@ -367,6 +371,9 @@ const MENU=[
  {t:"Breakfast classics",items:[["Continental Breakfast",250,null,DRK],["Full English Breakfast",320,null,EGG,DRK],["Vegetarian Breakfast",280,null,EGG,DRK]]},
  {t:"Breakfast favourites",items:[["Tropical Fruit & Yogurt Bowl",250,null,DRK],["Avocado & Egg Toast",null,[["No extra",320],["+ Smoked salmon",420],["+ Bacon",420]],EGG2,DRK],["Banana Pancakes",200,null,DRK]]},
  {t:"Breakfast extras",items:[["Extra egg",40],["Bacon",70],["Sausage",70],["Ham",50],["Cheese",40],["Baked beans",40],["Sautéed mushrooms",50],["Extra toast",30],["Yogurt",50],["Seasonal fresh fruit",60]]}
+]},
+{id:"ice",name:"Ice cream",dest:"Bar",secs:[
+ {t:"Artisanal ice cream",items:[["Ice cream 1 scoop",80,[["Cup",80],["Cone",100]],grp("Flavour",ICE.slice())],["Ice cream 2 scoops",150,[["Cup",150],["Cone",170]],grp("1st scoop",ICE.slice()),grp("2nd scoop",ICE.slice())]]}
 ]}
 ];
 
@@ -398,7 +405,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-33",LATE_MIN=15;
+const VER="2026-12-22-34",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -453,7 +460,7 @@ function lockRole(){const r=role();if(!r)return;const all=r==="cashier";
   if(r==="waiter"){if(state.mode!=="waiter")setMode("waiter")}
   else{const st=r==="bar"?"Bar":"Kitchen";if(state.station!==st||state.mode!=="cashier"){state.station=st;setMode("cashier");renderStations();renderCashier()}}}
 function applyHash(){const h=location.hash;if(h==="#kitchen"){state.station="Kitchen";setMode("cashier")}else if(h==="#bar"){state.station="Bar";setMode("cashier")}else if(h==="#cashier"){state.station="all";setMode("cashier")}else setMode("waiter");renderStations();if(typeof renderCashier==="function"&&orders){renderCashier();checkReady()}lockRole()}
-function setMode(m){state.mode=m;$("waiter").classList.toggle("show",m==="waiter");$("cashier").classList.toggle("show",m==="cashier");document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));updateCartBar();syncHash()}
+function setMode(m){state.mode=m;setTimeout(()=>{try{checkReady()}catch(e){}},0);$("waiter").classList.toggle("show",m==="waiter");$("cashier").classList.toggle("show",m==="cashier");document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));updateCartBar();syncHash()}
 document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 
 /* ---------- waiter: menu ---------- */
@@ -465,7 +472,7 @@ function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.a
   u.append(el("button",{class:state.sec===-1?"on":"",text:"All",onclick:()=>go(-1)}));
   MENU[state.cat].secs.forEach((s,i)=>u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
   const on=u.querySelector(".on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
-function secIcon(t){t=t.toLowerCase();const m=[["breakfast extras","➕"],["breakfast","🍳"],["signature","🍹"],["classic cocktail","🍸"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
+function secIcon(t){t=t.toLowerCase();const m=[["ice cream","🍨"],["breakfast extras","➕"],["breakfast","🍳"],["signature","🍹"],["classic cocktail","🍸"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
 function renderMenu(){
   const list=$("menuList");list.textContent="";
   const q=state.q.trim().toLowerCase();
@@ -668,6 +675,8 @@ $("btnSound").addEventListener("click",()=>{soundOn=!soundOn;ensureAudio();if(so
 function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago"}
 const iState=(o,it)=>it.st||(o.data.status==="served"?"picked":o.data.status==="ready"?"ready":"new");
 async function setItems(id,idxs,st){try{const {error}=await SUPA.rpc("set_items_state",{p_order:id,p_idxs:idxs,p_state:st});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
+async function carryItems(id,idxs,served){try{const {error}=await SUPA.rpc("carry_items",{p_order:id,p_idxs:idxs,p_served:served});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
+const CARRY_MS=30*60000;
 const allIdx=o=>(Array.isArray(o.data.items)?o.data.items:[]).map((_,i)=>i);
 function renderStations(){
   const t=$("stnTabs");t.textContent="";
@@ -798,7 +807,11 @@ function checkReady(){
   if(!state.me){box.textContent="";box.dataset.k="";return}
   const groups=[];
   orders.forEach(o=>{const its=Array.isArray(o.data.items)?o.data.items:[];const idx=[];its.forEach((it,ix)=>{if(iState(o,it)==="ready")idx.push(ix)});if(idx.length)groups.push({o,idx,its})});
-  const key=(state.mode==="cashier"?"c":"w")+groups.map(g=>g.o.id+":"+g.idx.join(".")).join(",");
+  // taken but not yet on the table: stays visible to every waiter until "Served" (30 min safety limit)
+  const carry=[];orders.forEach(o=>{const by={};(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(iState(o,it)==="picked"&&it.pt&&!it.sv&&Date.now()-it.pt<CARRY_MS){const g=by[it.by]=by[it.by]||{o,who:it.by||"?",idx:[],what:[],pt:it.pt};g.idx.push(ix);g.what.push(it.qty+"× "+it.name);g.pt=Math.min(g.pt,it.pt)}});carry.push(...Object.values(by))});
+  carry.sort((a,b)=>a.pt-b.pt);
+  const mins=g=>Math.max(0,Math.floor((Date.now()-g.pt)/60000));
+  const key=(state.mode==="cashier"?"c":"w")+groups.map(g=>g.o.id+":"+g.idx.join(".")).join(",")+"|"+carry.map(g=>g.o.id+":"+g.idx.join(".")+":"+g.who+":"+mins(g)).join(",");
   const redraw=box.dataset.k!==key;
   if(redraw){box.textContent="";box.dataset.k=key}
   let fresh=false;
@@ -806,8 +819,9 @@ function checkReady(){
   groups.forEach(g=>{g.idx.forEach(ix=>{const k=g.o.id+":"+ix;if(!alerted.has(k)){alerted.add(k);fresh=true}});
     if(redraw&&state.mode!=="cashier"){
       const what=g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ");
-      box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+g.o.data.table+" READY: "+what}),el("button",{text:"I take it",onclick:()=>setItems(g.o.id,g.idx,"picked")})));
+      box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+g.o.data.table+" READY: "+what}),el("button",{text:"I take it",onclick:()=>carryItems(g.o.id,g.idx,false)})));
     }});
+  if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 Table "+g.o.data.table+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),el("button",{text:"Served ✔",onclick:()=>carryItems(g.o.id,g.idx,true)}))));
   if(state.mode==="cashier")return;
   if(groups.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
 }
