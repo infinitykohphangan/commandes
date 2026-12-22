@@ -258,6 +258,10 @@ li.vd,.ir.vd .tx{text-decoration:line-through;color:var(--mute)}
 .oo .l .x{flex:1}
 .oo .l button{border:1px solid var(--bad);color:var(--bad);background:none;border-radius:10px;padding:8px 12px;font-weight:700}
 .oo .l button.sure{background:var(--bad);color:#fff}
+.tb2{display:flex;gap:8px;margin-top:6px;border-top:1px solid var(--line);padding-top:8px}
+.tb2 button{flex:1;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;padding:11px 8px;font-weight:700}
+.tb2 button.ask{background:var(--acc);border-color:var(--acc);color:#fff}
+.tb2 button:disabled{opacity:.55}
 .sold input,#adMenu input,#adMenu select{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;margin:4px 0}
 .so{display:flex;justify-content:space-between;align-items:center;padding:11px 4px;border-bottom:1px solid var(--line)}
 h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);margin:20px 0 8px}
@@ -380,7 +384,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-27",LATE_MIN=15;
+const VER="2026-12-22-28",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1042,8 +1046,12 @@ function drawOrders(){
     sh.append(c)});
   drawDead(sh);
   if(!list.length&&!getQ().length&&!getDead().length)sh.append(el("div",{class:"empty",text:"No recent orders"}));
+  const done=new Set();
   list.forEach(o=>{
-    sh.append(orderRows(o));});
+    const card=orderRows(o),k=tKey(o.data.table);
+    // one set of table buttons, under the table's latest order
+    if(!done.has(k)){done.add(k);if(tableOrders(o.data.table).length)card.append(tableButtons(o.data.table))}
+    sh.append(card)});
   sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
 }
 function orderRows(o){
@@ -1062,6 +1070,14 @@ function orderRows(o){
     return card;
 }
 /* ---------- one table + ask bill ---------- */
+const billAsked=t=>{const l=tableOrders(t),first=l.length?l[l.length-1].data.createdAt:0;return openBills().some(b=>tKey(b.table_no)===tKey(t)&&(!l.length||bTime(b.created_at)>=first-60000))};
+const showTable=t=>{viewTable=t;drawOrders();$("shOrders").scrollTop=0};
+function tableButtons(t){
+  const asked=billAsked(t);
+  const ask=el("button",{class:"ask",text:asked?"✔ Bill asked":"🧾 Ask bill",onclick:()=>askBill(t,ask)});
+  if(asked)ask.disabled=true;
+  return el("div",{class:"tb2"},el("button",{text:"🔎 View table "+t,onclick:()=>showTable(t)}),ask);
+}
 const openBills=()=>bills.filter(b=>!b.done_at);
 // A "tab" = one client at one table. A new tab starts when the waiter chose "New client", or after "Bill done".
 function allTabs(){
@@ -1082,9 +1098,9 @@ function tableOrders(name){const t=openTab(name);return t?t.orders.slice().sort(
 function billTab(b){const l=allTabs().filter(t=>t.key===tKey(b.table_no)&&t.orders[0].data.createdAt-60000<=bTime(b.created_at));return l.length?l[l.length-1].orders:[]}
 const tableTotal=list=>list.reduce((a,o)=>a+(Array.isArray(o.data.items)?o.data.items:[]).reduce((x,i)=>x+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0),0);
 function drawTable(sh){
-  const list=tableOrders(viewTable),first=list.length?list[list.length-1].data.createdAt:0;
-  const asked=openBills().some(b=>tKey(b.table_no)===tKey(viewTable)&&(!list.length||bTime(b.created_at)>=first-60000));
-  sh.append(el("h2",{text:"Table "+viewTable}));
+  const list=tableOrders(viewTable),asked=billAsked(viewTable);
+  const back=()=>el("button",{class:"ghost back",text:"← All orders",onclick:()=>showTable("")});
+  sh.append(back(),el("h2",{text:"Table "+viewTable}));
   if(!list.length)sh.append(el("div",{class:"empty",text:"No open order for this table"}));
   list.forEach(o=>sh.append(orderRows(o)));
   if(list.length)sh.append(el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{text:fmt(tableTotal(list))})));
