@@ -182,6 +182,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .ord .addh{margin-top:14px;border-top:3px dashed #7c3aed;padding-top:8px;color:#7c3aed;font-weight:800;font-size:17px}
 .addb{display:inline-block;margin-left:8px;background:#7c3aed;color:#fff;border-radius:8px;padding:2px 8px;font-size:15px;vertical-align:middle}
 .vt{display:flex;gap:8px;padding:0 14px 10px;background:var(--card)}
+.my{display:block;line-height:1.75}.en{display:block;font-size:max(13px,.68em);line-height:1.35;opacity:.75;font-weight:600}
 .abcrow{display:flex;gap:8px}.abcrow input{flex:1;min-width:0}.abc{padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700}
 .vt input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--bg);color:var(--ink)}
 .vt button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-weight:700}
@@ -394,10 +395,49 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-31",LATE_MIN=15;
+const VER="2026-12-22-32",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
+/* ---------- Burmese for the kitchen screen (English stays underneath) ---------- */
+const MY_DISH={
+"Papaya salad":"သင်္ဘောသီးသုပ်","Yam Nuea (beef)":"အမဲသားသုပ်","Yam Koung (shrimp)":"ပုစွန်သုပ်","Yam Pla meuk (calamari)":"ပြည်ကြီးငါးသုပ်","Yam Talay (seafood)":"ပင်လယ်စာသုပ်","Yam Salmon":"ဆယ်လ်မွန်သုပ်","Yam Vounsen":"ကြာဆံသုပ်","Laab Isaan style":"အီစန် လာ့ဘ်သုပ်",
+"Tom Yam soup":"တုံယမ်းဟင်းချို","Tom Kha soup":"တုံခါ အုန်းနို့ဟင်းချို","Tom jerd soup":"ဟင်းချိုကြည်",
+"Fresh spring rolls":"ကော်ပြန့်စိမ်း","Spring rolls Thai (fried)":"ထိုင်းကော်ပြန့်ကြော်","Satay skewers":"ဆာတေးကင်","Fried basil with rice":"ပင်စိမ်းရွက်ကြော် ထမင်း","Fried cashew nuts with rice":"သီဟိုဠ်စေ့ကြော် ထမင်း","Fried sweet & sour with rice":"ချိုချဉ်ကြော် ထမင်း","Fried garlic & pepper with rice":"ကြက်သွန်ဖြူ ငရုတ်ကောင်းကြော် ထမင်း","White snapper steamed with lemongrass":"ငါးနီဖြူ စပါးလင်ပေါင်း","White snapper stir fried sweet & sour":"ငါးနီဖြူ ချိုချဉ်ကြော်",
+"Masaman curry with rice":"မဆမန်ဟင်း ထမင်း","Paneng curry with rice":"ပနန်းဟင်း ထမင်း","Green curry with rice":"ဟင်းစိမ်း ထမင်း",
+"Fried rice":"ထမင်းကြော်","Pad Thai":"ပတ်ထိုင်း","Pat See Yiew":"ပဲငံပြာရည် ခေါက်ဆွဲကြော်","Lad na":"လတ်နာ ခေါက်ဆွဲ","Noodle soup":"ခေါက်ဆွဲပြုတ်","Extra plain rice":"ထမင်းဖြူ အပို","Extra fried egg":"ကြက်ဥကြော် အပို",
+"Nachos with fresh salsa":"နာချိုစ် နှင့် ဆာလ်ဆာ","Bruschetta with mozzarella":"ဘရူစကတ်တာ မိုဇရဲလာ","Nems (hot spring rolls)":"နမ်း ကော်ပြန့်ကြော်","Chicken nuggets":"ကြက်သား နက်ဂက်","Chicken wings":"ကြက်တောင်ပံ","Deep fried Camembert":"ကာမွန်ဘဲ ဒိန်ခဲကြော်","Hot mozzarella cheeseball":"မိုဇရဲလာ ဒိန်ခဲလုံးပူ","Tartare":"တာတာ (အစိမ်း)","Tempura":"တမ်ပူရာ","Yakitori":"ယာကီတိုရီ ကင်","Handcut french fries":"အာလူးချောင်းကြော်","Potato wedges":"အာလူးဖြတ်ကြော်",
+"Salmon cream soup":"ဆယ်လ်မွန် ခရင်မ်ဟင်းချို","Corn cream soup coconut":"ပြောင်းဖူး အုန်းနို့ဟင်းချို",
+"Caesar salad":"ဆီဇာ ဆလပ်","Greek salad":"ဂရိ ဆလပ်","Veggie salad with sesame sauce":"အသီးအရွက်သုပ် နှမ်းဆော့စ်","Shrimp salad with mango":"ပုစွန် သရက်သီးသုပ်","Spicy seafood salad":"ပင်လယ်စာ အစပ်သုပ်","Tataki tuna with vegetables":"တူနာ တာတာကီ နှင့် အသီးအရွက်",
+"Club chicken":"ကလပ်ဆန်းဒဝစ် ကြက်သား","Club tuna":"ကလပ်ဆန်းဒဝစ် တူနာ","Club spinach":"ကလပ်ဆန်းဒဝစ် ဟင်းနုနွယ်","Club ham & cheese":"ကလပ်ဆန်းဒဝစ် ဟမ်နှင့်ဒိန်ခဲ","Club smoked salmon":"ကလပ်ဆန်းဒဝစ် ဆယ်လ်မွန်မီးခိုးတိုက်",
+"Chicken burger":"ကြက်သားဘာဂါ","Fish burger (salmon)":"ငါးဘာဂါ (ဆယ်လ်မွန်)","Beef burger":"အမဲသားဘာဂါ","Double beef burger":"အမဲသားဘာဂါ နှစ်ထပ်","Veggie burger":"သက်သတ်လွတ်ဘာဂါ","Mini burger trio (beef / chicken / veggie)":"ဘာဂါသေး ၃ ခု (အမဲ / ကြက် / အရွက်)","Extra cheese":"ဒိန်ခဲ အပို","Extra bacon":"ဘေကွန် အပို",
+"Panini Italian classic":"ပနီနီ အီတာလျံ","Panini Chicken curry":"ပနီနီ ကြက်သားဟင်း","Panini Chorizo":"ပနီနီ ချိုရီဇို ဝက်အူချောင်း","Panini Roasted vegetables":"ပနီနီ အသီးအရွက်ဖုတ်","Panini Tuna + egg":"ပနီနီ တူနာနှင့်ကြက်ဥ","Panini Bolognese":"ပနီနီ ဘိုလိုနက်စ်",
+"Pasta Carbonara":"ပါစတာ ကာဘိုနာရာ","Pasta Seafood":"ပါစတာ ပင်လယ်စာ","Pasta Chicken with mushrooms":"ပါစတာ ကြက်သားနှင့်မှို","Pasta Bolognese":"ပါစတာ ဘိုလိုနက်စ်","Pasta Pesto":"ပါစတာ ပက်စတို","Pasta Arabiata":"ပါစတာ အာရာဘီယာတာ (စပ်)","Pasta Roasted vegetables":"ပါစတာ အသီးအရွက်ဖုတ်","Pasta Salmon with spinach":"ပါစတာ ဆယ်လ်မွန်နှင့်ဟင်းနုနွယ်","Pasta Mushroom mix":"ပါစတာ မှိုစုံ","Pasta Shrimp":"ပါစတာ ပုစွန်",
+"Chicken breast":"ကြက်ရင်ပုံသား","Duck breast":"ဘဲရင်ပုံသား","Beef tenderloin":"အမဲသား ခါးသား","Pork ribs":"ဝက်နံရိုး",
+"Pizza Margherita":"ပီဇာ မာဂရီတာ","Pizza Veggie":"ပီဇာ အသီးအရွက်","Pizza Hawaiian":"ပီဇာ ဟာဝိုင်ယံ","Pizza Seafood":"ပီဇာ ပင်လယ်စာ","Pizza Chicken":"ပီဇာ ကြက်သား","Pizza Pepperoni":"ပီဇာ ပက်ပါရိုနီ","Pizza Mexican":"ပီဇာ မက္ကဆီကန်","Pizza 4 cheese":"ပီဇာ ဒိန်ခဲ ၄ မျိုး","Pizza Chorizo":"ပီဇာ ချိုရီဇို","Pizza Bolognese":"ပီဇာ ဘိုလိုနက်စ်","Pizza Regina":"ပီဇာ ရီဂျီနာ","Pizza Norwegian":"ပီဇာ နော်ဝေ (ဆယ်လ်မွန်)",
+"Continental Breakfast":"ကွန်တီနန်တယ် မနက်စာ","Full English Breakfast":"အင်္ဂလိပ် မနက်စာ အပြည့်","Vegetarian Breakfast":"သက်သတ်လွတ် မနက်စာ","Tropical Fruit & Yogurt Bowl":"သစ်သီးစုံ ဒိန်ချဉ်ပန်းကန်","Avocado & Egg Toast":"ထောပတ်သီး ကြက်ဥ ပေါင်မုန့်ကင်","Banana Pancakes":"ငှက်ပျောသီး ပန်ကိတ်","Extra egg":"ကြက်ဥ အပို","Bacon":"ဘေကွန်","Sausage":"ဝက်အူချောင်း","Ham":"ဟမ်","Cheese":"ဒိန်ခဲ","Baked beans":"ပဲနှပ်","Sautéed mushrooms":"မှိုကြော်","Extra toast":"ပေါင်မုန့်ကင် အပို","Yogurt":"ဒိန်ချဉ်","Seasonal fresh fruit":"ရာသီသစ်သီး"
+};
+/* sushi: keep the number, translate the words */
+const MY_W=[["Spicy sauce","အစပ်ဆော့စ်"],["spicy sauce","အစပ်ဆော့စ်"],["sesame sauce","နှမ်းဆော့စ်"],["sesame oil","နှမ်းဆီ"],["Shrimp tempura","ပုစွန်တမ်ပူရာ"],["shrimp tempura","ပုစွန်တမ်ပူရာ"],["Tempura roll","တမ်ပူရာ ရိုး"],["Spring roll","ကော်ပြန့်"],["salmon tempura","ဆယ်လ်မွန်တမ်ပူရာ"],["Smoked salmon","ဆယ်လ်မွန်မီးခိုးတိုက်"],["Grilled salmon","ဆယ်လ်မွန်ကင်"],["Fried salmon","ဆယ်လ်မွန်ကြော်"],["Fresh salmon","ဆယ်လ်မွန်အစိမ်း"],["Fresh tuna","တူနာအစိမ်း"],["Salmon teriyaki","ဆယ်လ်မွန် တရိယာကီ"],["cream cheese","ခရင်မ်ဒိန်ခဲ"],["seaweed chuka","ရေညှိသုပ်"],["Seaweed chuka","ရေညှိသုပ်"],["Chuka salad","ရေညှိသုပ်"],["spring onion","ကြက်သွန်မြိတ်"],["thai mango","ထိုင်းသရက်သီး"],["tuna shavings","တူနာအမျှင်"],["Spicy mussels","ယောက်သွား အစပ်"],["tuna can","တူနာဘူး"],["Sushi burger","ဆူရှီ ဘာဂါ"],["Sushi donut","ဆူရှီ ဒိုးနတ်"],["Miso soup","မီဆို ဟင်းချို"],["Tartare mix","တာတာ အစုံ"],["Tataki salmon","ဆယ်လ်မွန် တာတာကီ"],["Full moon set","ဖူးလ်မွန်း ဆက်"],["Eden set","အီဒင် ဆက်"],["Godzilla set","ဂေါ့ဇီလာ ဆက်"],["Unagi set","ငါးရှဉ့် ဆက်"],["Salmon set","ဆယ်လ်မွန် ဆက်"],["Infinity set","အင်ဖင်နတီ ဆက်"],
+["Salmon","ဆယ်လ်မွန်"],["salmon","ဆယ်လ်မွန်"],["Tuna","တူနာ"],["tuna","တူနာ"],["Unagi","ငါးရှဉ့်"],["unagi","ငါးရှဉ့်"],["Shrimp","ပုစွန်"],["shrimp","ပုစွန်"],["Crispy","ကြွပ်ရွ"],["Crab","ဂဏန်း"],["crab","ဂဏန်း"],["Octopus","ရေဘဝဲ"],["Sashimi","ဆာရှီမီ"],["Bowl","ပန်းကန်လုံး"],["maki","မာကီ"],["roll","ရိုး"],["Spicy","အစပ်"],["spicy","အစပ်"],["avocado","ထောပတ်သီး"],["Avocado","ထောပတ်သီး"],["cucumber","သခွားသီး"],["Cucumber","သခွားသီး"],["lettuce","ဆလပ်ရွက်"],["cheese","ဒိန်ခဲ"],["mayo","မရိုးနိစ်"],["mango","သရက်သီး"],["tobiko","ငါးဥ"],["tamago","ဂျပန်ကြက်ဥ"],["tomato","ခရမ်းချဉ်သီး"],["Tomato","ခရမ်းချဉ်သီး"],["pepper","ငရုတ်ပွ"],["sesame","နှမ်း"],["mackerel","ငါးကွန်းရှပ်"],["tartare","တာတာ"],["Tartare","တာတာ"],["capers","ကေပါ"],["carrot","မုန်လာဥနီ"],["peanuts","မြေပဲ"],["soya","ပဲငံပြာရည်"],["Edamame","ပဲစေ့စိမ်းပြုတ်"],["edamame","ပဲစေ့စိမ်းပြုတ်"],["seaweed","ရေညှိ"]];
+/* choices: sizes, proteins, spice, cooking, eggs, pasta */
+const MY_OPT={"Not spicy":"မစပ်","Medium":"အလယ်အလတ်","Spicy":"စပ်","Penne":"ပန်နေ","Spaghetti":"စပါဂတ်တီ","Tagliatelle":"တာလီယာတယ်လီ","Rare":"အနည်းငယ်ကျက်","Medium rare":"တစ်ဝက်မကျက်တကျက်","Medium well":"ကျက်ခါနီး","Well done":"အကျက်","Fried":"ကြော်","Scrambled":"ခေါက်ကြော်","Boiled":"ပြုတ်","Poached":"ရေနွေးဖောက်","Omelette":"အွမ်လက်",
+"Chicken / pork":"ကြက် / ဝက်","Chicken / pork / veggie":"ကြက် / ဝက် / အရွက်","Chicken / veggie":"ကြက် / အရွက်","Shrimps / seafood":"ပုစွန် / ပင်လယ်စာ","Shrimp / seafood":"ပုစွန် / ပင်လယ်စာ","Seafood / shrimp":"ပင်လယ်စာ / ပုစွန်","Seafood / shrimp / crab":"ပင်လယ်စာ / ပုစွန် / ဂဏန်း","Shrimp / calamari / seafood":"ပုစွန် / ပြည်ကြီးငါး / ပင်လယ်စာ","Duck / beef":"ဘဲ / အမဲ","Salmon":"ဆယ်လ်မွန်","Tuna":"တူနာ","Shrimp":"ပုစွန်","Calamari":"ပြည်ကြီးငါး","Cauliflower":"ပန်းဂေါ်ဖီ","Chicken":"ကြက်","Veggie":"အသီးအရွက်","Tofu":"တို့ဟူး","No extra":"အပိုမပါ","+ Smoked salmon":"+ ဆယ်လ်မွန်မီးခိုးတိုက်","+ Bacon":"+ ဘေကွန်"};
+const kitchenMy=()=>state.station==="Kitchen"&&state.mode==="cashier";
+function myDish(label){
+  let base="";for(const k in MY_DISH)if(k.length>base.length&&(label===k||label.startsWith(k+" (")||label.startsWith(k+" – ")))base=k;
+  let name=base?MY_DISH[base]:null,rest=base?label.slice(base.length):"";
+  if(!base){const m=/^(#\d+[a-z]*) (.*?)( \([^()]*\))?( – .*)?$/.exec(label);if(!m)return null;
+    let t=m[2];for(const [en,my] of MY_W)t=t.split(en).join(my);if(t===m[2])return null;
+    name=m[1]+" "+t;rest=(m[3]||"")+(m[4]||"")}
+  const tr=x=>MY_OPT[x]||x;
+  const [v,...o]=rest.split(" – ");
+  const vm=/^ \((.*)\)$/.exec(v);
+  return name+(vm?" ("+tr(vm[1])+")":v)+o.map(x=>" – "+tr(x)).join("");
+}
+/* Burmese large, English small underneath; anything without a translation stays in English */
+const bi=(en,my)=>kitchenMy()&&my?[el("span",{class:"my",text:my}),el("span",{class:"en",text:en})]:[en];
+const dishBi=(prefix,label,suffix)=>{const my=myDish(label);return bi(prefix+label+(suffix||""),my&&prefix+my+(suffix||""))};
 /* ---------- mode / banner ---------- */
 function banner(msg){const b=$("banner");b.textContent=msg||"";b.classList.toggle("show",!!msg)}
 const STN_HASH={Kitchen:"#kitchen",Bar:"#bar"},STN_LABEL={all:"Cashier",Kitchen:"Kitchen",Bar:"Bar"};
@@ -629,7 +669,9 @@ function renderStations(){
   const t=$("stnTabs");t.textContent="";
   [["all","Cashier (all)"],["Kitchen","Kitchen"],["Bar","Bar"]].forEach(([k,l])=>t.append(el("button",{class:state.station===k?"on":"",text:l,onclick:()=>{state.station=k;state.mode="cashier";syncHash();renderStations();renderCashier()}})));
   const c=$("catTabs");c.textContent="";c.style.display=state.station==="Kitchen"?"":"none";
-  [["all","All food"],["thai","Thai"],["west","Western"],["sushi","Sushi"]].forEach(([k,l])=>c.append(el("button",{class:state.kcat===k?"on":"",text:l,"data-k":k,"data-l":l,onclick:()=>{state.kcat=k;renderStations();renderCashier()}})));
+  [["all","All food","အားလုံး"],["thai","Thai","ထိုင်း"],["west","Western","အနောက်တိုင်း"],["sushi","Sushi","ဆူရှီ"]].map(([k,l,my])=>[k,kitchenMy()?my+" · "+l:l]).forEach(([k,l])=>c.append(el("button",{class:state.kcat===k?"on":"",text:l,"data-k":k,"data-l":l,onclick:()=>{state.kcat=k;renderStations();renderCashier()}})));
+  [...$("legend").children].forEach((x,i)=>{x.dataset.en=x.dataset.en||x.textContent;x.textContent=(kitchenMy()&&["ချက်နေဆဲ","ယူရန် အဆင်သင့်","ပို့ပြီး","ပယ်ဖျက်"][i]?["ချက်နေဆဲ","ယူရန် အဆင်သင့်","ပို့ပြီး","ပယ်ဖျက်"][i]+" · ":"")+x.dataset.en});
+  $("btnSold2").textContent=kitchenMy()?"🚫 ကုန်ပြီ · Sold out":"🚫 Sold out";
   syncHash();
 }
 function stationItems(o){
@@ -652,19 +694,19 @@ function stationCard(o){
   const sts=mine.map(({it})=>iState(o,it));
   const gone=sts.every(x=>x==="picked"||x==="void");
   const card=el("div",{class:"ord"+(gone?" done":pend.length?"":" waitp")+(late||sts.every(x=>x==="void")?" late":"")+(freshIds.has(o.id)&&!gone?" fresh":"")});
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table},isAddition(o)?el("span",{class:"addb",text:"➕ ADD"}):null),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
-  if(pend.some(({it})=>!it.tk))card.append(el("button",{class:"allr take",style:"background:#f59e0b;color:#1d1d1b;font-size:20px;padding:16px",text:"🔔 TAKE ORDER",onclick:async()=>{
-    try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}}));
+  card.append(el("div",{class:"hd"},el("span",{class:"tb"},bi("Table "+d.table,"စားပွဲ "+d.table),isAddition(o)?el("span",{class:"addb",text:kitchenMy()?"➕ ထပ်မှာ ADD":"➕ ADD"}):null),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
+  if(pend.some(({it})=>!it.tk))card.append(el("button",{class:"allr take",style:"background:#f59e0b;color:#1d1d1b;font-size:20px;padding:16px",onclick:async()=>{
+    try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}},bi("🔔 TAKE ORDER","🔔 အော်ဒါယူမည်")));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
-    if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},it.qty+"× "+it.name+" – CANCELLED")));return}
-    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name),el("span",{class:"bd picked",text:"GONE ✔"+(it.by?" · "+it.by:"")})));return}
-    card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
-      el("button",{class:st==="ready"?"dn":"",text:st!=="ready"?"Ready":(undoArm.k===o.id+":"+ix&&Date.now()-undoArm.t<4000)?"Undo? tap again":"✔ Ready",onclick:()=>{
+    if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name,kitchenMy()&&myDish(it.name)?" – ပယ်ဖျက် CANCELLED":" – CANCELLED"))));return}
+    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name)),el("span",{class:"bd picked"},bi("GONE ✔"+(it.by?" · "+it.by:""),"ထွက်ပြီ ✔"))));return}
+    card.append(el("div",{class:"ir"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name),it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
+      el("button",{class:st==="ready"?"dn":"",onclick:()=>{
         if(st!=="ready")return setItems(o.id,[ix],"ready");
         const k=o.id+":"+ix;if(undoArm.k===k&&Date.now()-undoArm.t<4000){undoArm={k:"",t:0};return setItems(o.id,[ix],"new")}
-        undoArm={k,t:Date.now()};renderCashier();setTimeout(renderCashier,4100)}})))});
-  if(pend.length>1)card.append(el("button",{class:"allr",text:"All ready ("+pend.length+")",onclick:()=>setItems(o.id,pend.map(x=>x.ix),"ready")}));
-  if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
+        undoArm={k,t:Date.now()};renderCashier();setTimeout(renderCashier,4100)}},st!=="ready"?bi("Ready","အဆင်သင့်"):(undoArm.k===o.id+":"+ix&&Date.now()-undoArm.t<4000)?bi("Undo? tap again","ပြန်ဖျက်မလား ထပ်နှိပ်ပါ"):bi("✔ Ready","✔ အဆင်သင့်"))))});
+  if(pend.length>1)card.append(el("button",{class:"allr",onclick:()=>setItems(o.id,pend.map(x=>x.ix),"ready")},bi("All ready ("+pend.length+")","အားလုံး အဆင်သင့် ("+pend.length+")")));
+  if(d.note)card.append(el("div",{class:"on",text:(kitchenMy()?"မှတ်ချက် Note: ":"Note: ")+d.note}));
   return card;
 }
 const isLate=o=>(o.data.status==="new"||o.data.status==="done")&&open_(o)&&Math.round((Date.now()-o.data.createdAt)/60000)>=LATE_MIN;
@@ -712,12 +754,12 @@ function renderCashier(){
   const list=orders.filter(today).sort(newestFirst);
   if(stn){
     const cards=list.map(o=>stationCard(o)).filter(x=>x);
-    if(!cards.length)lists.new.append(el("div",{class:"empty",text:"Nothing to prepare 👌"}));
+    if(!cards.length)lists.new.append(el("div",{class:"empty"},bi("Nothing to prepare 👌","ချက်ရန် မရှိပါ 👌")));
     cards.forEach(c=>lists.new.append(c));
     const n=list.filter(o=>stationItems(o).some(({it})=>iState(o,it)==="new")).length;
     // number of dishes waiting on each tab, so nothing is missed behind a filter
     if(state.station==="Kitchen")$("catTabs").querySelectorAll("button").forEach(b=>{const k=b.getAttribute("data-k");let q=0;list.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach(i=>{if(i.dest==="Kitchen"&&(k==="all"||i.cat===k)&&iState(o,i)==="new")q+=i.qty}));b.textContent=b.getAttribute("data-l")+(q?" ("+q+")":"")});
-    $("cStatus").textContent=n?n+" order"+(n>1?"s":"")+" to prepare":"All clear";
+    $("cStatus").textContent="";$("cStatus").append(...bi(n?n+" order"+(n>1?"s":"")+" to prepare":"All clear",n?"ချက်ရန် အော်ဒါ "+n+" ခု":"အားလုံး ပြီးပါပြီ"));
     return;
   }
   ["hPrep","hReady","hDone"].forEach(id=>{const e=$(id);if(e)e.style.display="none"});
@@ -1028,15 +1070,15 @@ async function toggleSold(name){
 }
 function drawSold(){
   const sh=$("shSold");sh.textContent="";
-  sh.append(sheetHead("Sold out","ovSold"));
+  sh.append(sheetHead(kitchenMy()?"ကုန်ပြီ · Sold out":"Sold out","ovSold"));
   const inp=el("input",{placeholder:"Search an item to mark sold out…",type:"search"});inp.value=soldQ;
   inp.addEventListener("input",()=>{soldQ=inp.value;drawSold();const n=$("shSold").querySelector("input");n.focus();n.setSelectionRange(soldQ.length,soldQ.length)});
   sh.append(inp);
   const list=allItems();
   const sold=[...soldSet].sort();
-  if(sold.length){sh.append(el("h3",{text:"Currently sold out (tap to bring back)"}));sold.forEach(n=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(n)},el("span",{text:"🚫 "+n}),el("b",{text:"Back"}))))}
+  if(sold.length){sh.append(el("h3",{text:"Currently sold out (tap to bring back)"}));sold.forEach(n=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(n)},el("span",{},dishBi("🚫 ",n)),el("b",{text:kitchenMy()?"ပြန်ရ · Back":"Back"}))))}
   const q=soldQ.trim().toLowerCase();
-  if(q.length>=2){sh.append(el("h3",{text:"Results"}));list.filter(x=>x.name.toLowerCase().includes(q)&&!soldSet.has(x.name)).slice(0,40).forEach(x=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(x.name)},el("span",{text:x.name}),el("small",{text:x.cat+" · mark sold out"}))))}
+  if(q.length>=2){sh.append(el("h3",{text:"Results"}));list.filter(x=>(x.name.toLowerCase().includes(q)||(kitchenMy()&&(myDish(x.name)||"").includes(q)))&&!soldSet.has(x.name)).slice(0,40).forEach(x=>sh.append(el("div",{class:"so",onclick:()=>toggleSold(x.name)},el("span",{},dishBi("",x.name)),el("small",{text:x.cat+(kitchenMy()?" · ကုန်ပြီ":" · mark sold out")}))))}
   else if(!sold.length)sh.append(el("div",{class:"empty",text:"Nothing is sold out. Type 2 letters to search."}));
   sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovSold")}));
 }
