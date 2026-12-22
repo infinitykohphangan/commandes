@@ -358,7 +358,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-20",LATE_MIN=15;
+const VER="2026-12-22-22",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -594,7 +594,7 @@ function stationCard(o){
     try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}}));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
     if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},it.qty+"× "+it.name+" – CANCELLED")));return}
-    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name),el("span",{class:"bd picked",text:"GONE ✔"})));return}
+    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name),el("span",{class:"bd picked",text:"GONE ✔"+(it.by?" · "+it.by:"")})));return}
     card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
       el("button",{class:st==="ready"?"dn":"",text:st!=="ready"?"Ready":(undoArm.k===o.id+":"+ix&&Date.now()-undoArm.t<4000)?"Undo? tap again":"✔ Ready",onclick:()=>{
         if(st!=="ready")return setItems(o.id,[ix],"ready");
@@ -615,18 +615,16 @@ function orderCard(o){
   for(const dest of ["Kitchen","Bar"]){
     const its=items.map((i,ix)=>({i,ix})).filter(x=>x.i.dest===dest);if(!its.length)continue;
     card.append(el("h4",{text:dest}));
-    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔":"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
+    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔"+(i.by?" · "+i.by:""):"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
     card.append(ul);
   }
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
   const missing=items.some(i=>i.price==null);
   const liveTot=items.reduce((a,i)=>a+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0);
   const ft=el("div",{class:"ft"},el("span",null,fmt(liveTot),missing?el("small",{text:" + unpriced items"}):null));
-  const pickBtn=()=>el("button",{class:"go",text:"Picked up ✔",onclick:()=>setItems(o.id,allIdx(o),"picked")});
   if(toEnter(o))ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setEntered(o,true)}));
   if(done)ft.append(el("button",{class:"re",text:"Reopen",onclick:async()=>{await setItems(o.id,allIdx(o),"new");if(!entered(o))await setStatus(o.id,"new")}}));
-  else if(entered(o)){ft.append(el("button",{class:"re",text:"Back",onclick:()=>setEntered(o,false)}));ft.append(pickBtn())}
-  else if(d.status==="ready")ft.append(pickBtn());
+  else if(entered(o)){ft.append(el("button",{class:"re",text:"Back",onclick:()=>setEntered(o,false)}))}
   card.append(ft);return card;
 }
 async function setEntered(o,yes){
@@ -667,7 +665,8 @@ function tone(f,t,d,type){const o=audioCtx.createOscillator(),g=audioCtx.createG
 function loud(kind){
   if(!audioCtx)return;
   try{
-    if(kind==="ready"){for(let i=0;i<4;i++){tone(1318,i*.5,.2);tone(1760,i*.5+.22,.2)}}
+    if(kind==="cancel"){for(let i=0;i<4;i++){tone(520,i*.5,.22);tone(330,i*.5+.24,.24)}}
+    else if(kind==="ready"){for(let i=0;i<4;i++){tone(1318,i*.5,.2);tone(1760,i*.5+.22,.2)}}
     else{for(let i=0;i<3;i++){tone(880,i*.45,.22);tone(660,i*.45+.2,.22)}}
   }catch(e){}
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
@@ -698,8 +697,10 @@ async function pull(){
   if(error){$("cStatus").textContent="Connection problem – showing last known orders";return}
   try{store.set("inf_cache",JSON.stringify(data.slice(0,120)))}catch(e){}
   const next=data.map(toOrder);
-  if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
-    if(gone.length&&state.mode==="cashier"){alert2(gone.join(" · "));if(state.station!=="all")loud("new")}}
+  if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(role()==="cashier"||state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
+    if(gone.length){const msg=gone.join(" · ");
+      if(role()==="cashier"){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("cancel")}
+      else if(state.mode==="cashier"){alert2(msg);if(state.station!=="all")loud("new")}}}
   next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>prevSt.set(o.id+":"+ix,it.st||"x")));
   loadExtras();
   if(!firstSnap){let nw=false;const cash=role()==="cashier";next.forEach(o=>{if(!orders.some(x=>x.id===o.id)){
