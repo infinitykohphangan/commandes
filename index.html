@@ -303,8 +303,7 @@ const SB=[["Single",null],["Bottle",null]];
 const grp=(title,list,extra)=>Object.assign(list,{title,req:true},extra||{});
 const EGG=grp("Eggs",["Fried","Scrambled","Boiled","Poached","Omelette"]);
 const EGG2=grp("Egg",["Poached","Fried"]);
-const DRK=grp("Included drink",["Coffee","Orange juice"],{drink:true});
-const DRK2=grp("Included drink",["Coffee + juice","Tea + juice"],{drink:true});
+const DRK=grp("Included drink",["Espresso","Americano","Tea","Orange juice"],{drink:true});
 const sb=(n,s,b,o)=>[n,null,[["Single",s],["Bottle",b]],o||null];
 const hi=(n,p)=>[n,null,[["Hot",p],["Iced",p+20]],null];
 const MENU=[
@@ -356,7 +355,7 @@ const MENU=[
 ]},
 {id:"bkf",name:"Breakfast",dest:"Kitchen",kcat:"west",secs:[
  {t:"Breakfast classics",items:[["Continental Breakfast",250,null,DRK],["Full English Breakfast",320,null,EGG,DRK],["Vegetarian Breakfast",280,null,EGG,DRK]]},
- {t:"Breakfast favourites",items:[["Tropical Fruit & Yogurt Bowl",250],["Avocado & Egg Toast",null,[["No extra",320],["+ Smoked salmon",420],["+ Bacon",420]],EGG2,DRK2],["Banana Pancakes",200]]},
+ {t:"Breakfast favourites",items:[["Tropical Fruit & Yogurt Bowl",250,null,DRK],["Avocado & Egg Toast",null,[["No extra",320],["+ Smoked salmon",420],["+ Bacon",420]],EGG2,DRK],["Banana Pancakes",200,null,DRK]]},
  {t:"Breakfast extras",items:[["Extra egg",40],["Bacon",70],["Sausage",70],["Ham",50],["Cheese",40],["Baked beans",40],["Sautéed mushrooms",50],["Extra toast",30],["Yogurt",50],["Seasonal fresh fruit",60]]}
 ]}
 ];
@@ -381,7 +380,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-26",LATE_MIN=15;
+const VER="2026-12-22-27",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -476,7 +475,12 @@ function lineLabel(l){return l.name+(l.variant?" ("+l.variant+")":"")+(l.opt?" �
 function openCart(){
   const sh=$("shCart");sh.textContent="";
   const table=$("inTable").value.trim();
-  sh.append(el("h2",{text:"Order"+(table?" · Table "+table:"")}));
+  const title=v=>"Order"+(v?" · Table "+v:"");
+  const h2=el("h2",{text:title(table)});
+  // same value as the Table field on the main screen
+  const tn=el("input",{class:"ni",id:"cartTable",autocomplete:"off",placeholder:"e.g. 12 or Beach 4",style:"font-size:19px;font-weight:700"});tn.value=$("inTable").value;
+  tn.addEventListener("input",()=>{$("inTable").value=tn.value;store.set("inf_table",tn.value);h2.textContent=title(tn.value.trim())});
+  sh.append(h2,el("h3",{text:"Table"}),tn);
   const box=el("div");sh.append(box);
   const tot=el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{id:"cartTot",text:fmt(cartTotal())}));
   const onote=el("textarea",{rows:"2",placeholder:"Note for the whole order (optional)"});onote.value=sh._onote||"";onote.addEventListener("input",()=>{sh._onote=onote.value;store.set("inf_onote",onote.value)});
@@ -507,7 +511,7 @@ function askSame(sh,table,tab){
 }
 async function sendOrder(sh,choice){
   const table=$("inTable").value.trim(),name=state.me&&state.me.name;
-  if(!table){alert2("Please enter the table first.");return}
+  if(!table){alert2("Please enter the table first.");const f=$("cartTable");if(f)f.focus();return}
   if(!state.me||!state.me.active){alert2("Account not active yet.");return}
   if(state.sending||!state.cart.length)return;
   const so=state.cart.filter(l=>soldSet.has(l.base));
