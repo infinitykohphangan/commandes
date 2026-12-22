@@ -143,7 +143,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <main id="waiter">
   <div class="top">
     <div><label for="inName">Waiter</label><input id="inName" readonly></div>
-    <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" placeholder="e.g. 12 or Beach 4"></div>
+    <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" inputmode="numeric" placeholder="e.g. 12"></div>
   </div>
   <div class="tools"><button id="btnOrders">📋 Orders</button><button id="btnSold">🚫 Sold out</button><button id="btnPush" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f">🔔 Turn on alerts</button></div>
   <div class="vt"><input id="inView" autocomplete="off" inputmode="numeric" placeholder="Table n°"><button id="btnView">🔎 View table</button></div>
@@ -182,6 +182,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .ord .addh{margin-top:14px;border-top:3px dashed #7c3aed;padding-top:8px;color:#7c3aed;font-weight:800;font-size:17px}
 .addb{display:inline-block;margin-left:8px;background:#7c3aed;color:#fff;border-radius:8px;padding:2px 8px;font-size:15px;vertical-align:middle}
 .vt{display:flex;gap:8px;padding:0 14px 10px;background:var(--card)}
+.abcrow{display:flex;gap:8px}.abcrow input{flex:1;min-width:0}.abc{padding:0 14px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-weight:700}
 .vt input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--bg);color:var(--ink)}
 .vt button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-weight:700}
 .bill{display:flex;align-items:center;gap:12px;background:#7c3aed;color:#fff;border-radius:14px;padding:14px;margin-bottom:10px;font-weight:800;font-size:20px}
@@ -370,6 +371,11 @@ const MENU=[
 
 /* ---------- helpers ---------- */
 const $=id=>document.getElementById(id);
+/* table field opens on the number pad; ABC switches to the letter keyboard */
+function abcKey(inp){
+  const b=el("button",{type:"button",class:"abc",text:"ABC",onclick:()=>{const num=inp.getAttribute("inputmode")==="numeric";inp.setAttribute("inputmode",num?"text":"numeric");b.textContent=num?"123":"ABC";inp.blur();inp.focus()}});
+  const row=el("div",{class:"abcrow"});inp.replaceWith(row);row.append(inp,b);
+}
 function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k]);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
 /* sushi: sort by number, show ranges, split big sections */
 (function(){const sc=MENU.find(c=>c.id==="sushi");if(!sc)return;
@@ -388,7 +394,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-29",LATE_MIN=15;
+const VER="2026-12-22-30",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -486,9 +492,9 @@ function openCart(){
   const title=v=>"Order"+(v?" · Table "+v:"");
   const h2=el("h2",{text:title(table)});
   // same value as the Table field on the main screen
-  const tn=el("input",{class:"ni",id:"cartTable",autocomplete:"off",placeholder:"e.g. 12 or Beach 4",style:"font-size:19px;font-weight:700"});tn.value=$("inTable").value;
+  const tn=el("input",{class:"ni",id:"cartTable",autocomplete:"off",inputmode:"numeric",placeholder:"e.g. 12",style:"font-size:19px;font-weight:700"});tn.value=$("inTable").value;
   tn.addEventListener("input",()=>{$("inTable").value=tn.value;store.set("inf_table",tn.value);h2.textContent=title(tn.value.trim())});
-  sh.append(h2,el("h3",{text:"Table"}),tn);
+  sh.append(h2,el("h3",{text:"Table"}),tn);abcKey(tn);
   const box=el("div");sh.append(box);
   const tot=el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{id:"cartTot",text:fmt(cartTotal())}));
   const onote=el("textarea",{rows:"2",placeholder:"Note for the whole order (optional)"});onote.value=sh._onote||"";onote.addEventListener("input",()=>{sh._onote=onote.value;store.set("inf_onote",onote.value)});
@@ -537,7 +543,7 @@ async function sendOrder(sh,choice){
     try{const {error}=await SUPA.from("food_orders").insert(row);if(error)throw error}
     catch(e){if(e&&e.code&&e.code!=="23505")throw e;if(!(e&&e.code==="23505")){const q=getQ();q.push(row);setQ(q);queued=true}}
     state.cart=[];sh._onote="";closeOv("ovCart");updateCartBar();renderMenu();
-    $("inTable").value="";store.set("inf_table","");
+    $("inTable").value="";store.set("inf_table","");$("inTable").setAttribute("inputmode","numeric");$("inTable").nextSibling.textContent="ABC";
     const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓";s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
     qBanner();
   }catch(e){alert2("Could not send ("+(e&&(e.message||e.code)||"error")+"). Try again.")}
@@ -789,6 +795,7 @@ function subscribe(){
 $("inTable").value=store.get("inf_table");
 try{orders=JSON.parse(store.get("inf_cache")||"[]").map(toOrder)}catch(e){}
 $("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
+abcKey($("inTable"));
 $("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 try{state.cart=JSON.parse(store.get("inf_cart")||"[]")||[];$("shCart")._onote=store.get("inf_onote")||""}catch(e){}
 renderTabs();renderMenu();
