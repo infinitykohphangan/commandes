@@ -87,6 +87,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 <div id="login"><div class="box">
 <h2>∞ Infinity Orders</h2><p id="lgSub">Log in with your own account.</p>
 <div id="lgNameWrap" style="display:none"><label>Your name (shown on orders)</label><input id="lgName" autocomplete="off"></div>
+<div id="lgPosWrap" style="display:none"><label>Position</label><select id="lgPos" style="width:100%;padding:13px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--card);color:var(--ink)"><option value="">Choose your position…</option><option value="waiter">Waiter</option><option value="bar">Bar</option><option value="kitchen">Kitchen</option><option value="cashier">Cashier</option></select></div>
 <label>Username</label><input id="lgUser" autocapitalize="none" autocomplete="username" placeholder="e.g. somchai">
 <label>Password (min 6)</label><input id="lgPass" type="password" autocomplete="current-password">
 <button class="go" id="lgGo">Log in</button>
@@ -220,7 +221,6 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .ir button{flex:none;min-width:96px;border:0;background:var(--acc);color:#fff;border-radius:12px;padding:14px 12px;font-weight:800;font-size:16px}
 .ir button.dn{background:#16a34a}
 .ord.waitp{opacity:.6;border-left-color:#16a34a}
-.ord .ir.gone{opacity:.6;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ord .allr{width:100%;margin-top:8px;border:1px solid var(--acc);background:none;color:var(--acc);border-radius:12px;padding:12px;font-weight:800;font-size:16px}
 .tools{display:flex;gap:8px;padding:0 14px 8px}
 .tools button{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px;font-weight:700;font-size:15px}
@@ -254,7 +254,7 @@ h2.sub{font-size:13px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 <section id="cashier">
   <div class="bar">
     <div class="st" id="cStatus">Connecting…</div>
-    <button id="btnSold2">🚫 Sold out</button><button id="btnSound">🔔 Sound on</button>
+    <button id="btnSold2">🚫 Sold out</button><button id="btnPush2" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f">🔔 Turn on alerts</button><button id="btnSound">🔔 Sound on</button>
   </div>
   <div class="stn" id="stnTabs"></div>
   <div class="stn c2" id="catTabs"></div>
@@ -350,7 +350,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-18-12",LATE_MIN=15;
+const VER="2026-12-22-13",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -358,7 +358,14 @@ const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db
 function banner(msg){const b=$("banner");b.textContent=msg||"";b.classList.toggle("show",!!msg)}
 const STN_HASH={Kitchen:"#kitchen",Bar:"#bar"},STN_LABEL={all:"Cashier",Kitchen:"Kitchen",Bar:"Bar"};
 function syncHash(){const h=state.mode==="cashier"?(STN_HASH[state.station]||"#cashier"):"#waiter";if(location.hash!==h)history.replaceState(null,"",h);const b=document.querySelector('#modeSeg [data-mode="cashier"]');if(b)b.textContent=STN_LABEL[state.station]||"Cashier"}
-function applyHash(){const h=location.hash;if(h==="#kitchen"){state.station="Kitchen";setMode("cashier")}else if(h==="#bar"){state.station="Bar";setMode("cashier")}else if(h==="#cashier"){state.station="all";setMode("cashier")}else setMode("waiter");renderStations();if(typeof renderCashier==="function"&&orders){renderCashier();checkReady()}}
+const POS={waiter:"Waiter",bar:"Bar",kitchen:"Kitchen",cashier:"Cashier"};
+const role=()=>!state.me?null:state.me.is_admin?"cashier":(POS[state.me.position]?state.me.position:"waiter");
+function lockRole(){const r=role();if(!r)return;const all=r==="cashier";
+  $("modeSeg").style.display=all?"":"none";$("stnTabs").style.display=all?"":"none";
+  if(all)return;
+  if(r==="waiter"){if(state.mode!=="waiter")setMode("waiter")}
+  else{const st=r==="bar"?"Bar":"Kitchen";if(state.station!==st||state.mode!=="cashier"){state.station=st;setMode("cashier");renderStations();renderCashier()}}}
+function applyHash(){const h=location.hash;if(h==="#kitchen"){state.station="Kitchen";setMode("cashier")}else if(h==="#bar"){state.station="Bar";setMode("cashier")}else if(h==="#cashier"){state.station="all";setMode("cashier")}else setMode("waiter");renderStations();if(typeof renderCashier==="function"&&orders){renderCashier();checkReady()}lockRole()}
 function setMode(m){state.mode=m;$("waiter").classList.toggle("show",m==="waiter");$("cashier").classList.toggle("show",m==="cashier");document.querySelectorAll("#modeSeg button").forEach(b=>b.classList.toggle("on",b.dataset.mode===m));updateCartBar();syncHash()}
 document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("click",()=>setMode(b.dataset.mode)));
 
@@ -500,11 +507,12 @@ async function savePush(){
   if(error)throw error;return true;
 }
 async function pushUi(){
-  const b=$("btnPush");if(!b)return;
-  if(!("Notification" in window)||!("PushManager" in window)){b.style.display=iosNotStandalone()?"":"none";return}
-  if(Notification.permission==="granted"){try{await savePush()}catch(e){}b.style.display="none";return}
-  b.style.display=Notification.permission==="denied"?"none":""}
-$("btnPush").onclick=async()=>{
+  const w=$("btnPush"),k=$("btnPush2"),r=role();if(!w||!k)return;
+  const set=v=>{w.style.display=v&&(r==="waiter"||(state.me&&state.me.is_admin))?"":"none";k.style.display=v&&(r==="kitchen"||r==="bar")?"":"none"};
+  if(!("Notification" in window)||!("PushManager" in window)){set(iosNotStandalone());return}
+  if(Notification.permission==="granted"){try{await savePush()}catch(e){}set(false);return}
+  set(Notification.permission!=="denied")}
+$("btnPush").onclick=$("btnPush2").onclick=async()=>{
   if(iosNotStandalone()||!("PushManager" in window)){alert2("On iPhone: tap Share → Add to Home Screen, then open the app from the icon.");return}
   try{const r=await Notification.requestPermission();if(r!=="granted"){alert2("Alerts not allowed. Enable them in the phone settings.");return}
     await savePush();alert2("🔔 Alerts are on");pushUi()}catch(e){alert2("Could not turn on alerts ("+(e&&e.message||"error")+")")}};
@@ -534,18 +542,15 @@ function stationItems(o){
   return items.map((it,ix)=>({it,ix})).filter(({it})=>it.dest===state.station&&(state.station!=="Kitchen"||state.kcat==="all"||it.cat===state.kcat));
 }
 const hasStn=o=>state.station==="all"||stationItems(o).length>0;
-function stationCard(o,gone){
-  const d=o.data;const mine=stationItems(o);
-  if(!mine.length)return null;
-  const active=mine.some(({it})=>{const x=iState(o,it);return x==="new"||x==="ready"});
-  if(gone?active:!active)return null;
+function stationCard(o){
+  const d=o.data;const mine=stationItems(o).filter(({it})=>iState(o,it)!=="picked");
+  if(!mine.some(({it})=>{const x=iState(o,it);return x==="new"||x==="ready"}))return null;
   const pend=mine.filter(({it})=>iState(o,it)==="new");
   const mins=Math.round((Date.now()-d.createdAt)/60000),late=pend.length&&mins>=LATE_MIN;
-  const card=el("div",{class:"ord"+(gone?" done":pend.length?"":" waitp")+(late?" late":"")+(freshIds.has(o.id)?" fresh":"")});
+  const card=el("div",{class:"ord"+(pend.length?"":" waitp")+(late?" late":"")+(freshIds.has(o.id)?" fresh":"")});
   card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
     if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},it.qty+"× "+it.name+" – CANCELLED")));return}
-    if(st==="picked"){card.append(el("div",{class:"ir gone"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),el("span",{class:"bd picked",text:"GONE ✔"})));return}
     card.append(el("div",{class:"ir"},el("div",{class:"tx"},it.qty+"× "+it.name,it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
       el("button",{class:st==="ready"?"dn":"",text:st==="ready"?"✔ Ready":"Ready",onclick:()=>setItems(o.id,[ix],st==="ready"?"new":"ready")})))});
   if(pend.length>1)card.append(el("button",{class:"allr",text:"All ready ("+pend.length+")",onclick:()=>setItems(o.id,pend.map(x=>x.ix),"ready")}));
@@ -581,25 +586,20 @@ function renderCashier(){
   const lists={new:$("newList"),done:$("prepList"),ready:$("readyList"),served:$("doneList")};
   Object.values(lists).forEach(l=>l.textContent="");
   const stn=state.station!=="all";
-  ["hPrep","hReady"].forEach(id=>{const e=$(id);if(e)e.style.display=stn?"none":""});
-  {const e=$("hDone");if(e){e.style.display=stn?"none":"";e.textContent="Already gone (last 40)"}}
+  ["hPrep","hReady","hDone"].forEach(id=>{const e=$(id);if(e)e.style.display=stn?"none":""});
   if(stn){
-    const newest=orders.slice().sort((a,b)=>b.data.createdAt-a.data.createdAt);
-    const cards=newest.map(o=>({o,c:stationCard(o)})).filter(x=>x.c);
+    const cards=orders.filter(o=>o.data.status!=="served"||true).sort((a,b)=>a.data.createdAt-b.data.createdAt).map(o=>({o,c:stationCard(o)})).filter(x=>x.c);
     cards.sort((a,b)=>(a.c.classList.contains("waitp")?1:0)-(b.c.classList.contains("waitp")?1:0));
     if(!cards.length)lists.new.append(el("div",{class:"empty",text:"Nothing to prepare 👌"}));
     cards.forEach(x=>lists.new.append(x.c));
-    const gone=newest.map(o=>stationCard(o,true)).filter(Boolean).slice(0,40);
-    const hd=$("hDone");if(hd){hd.style.display=gone.length?"":"none";hd.textContent="Already gone (last "+gone.length+")"}
-    gone.forEach(c=>lists.served.append(c));
     const n=cards.filter(x=>!x.c.classList.contains("waitp")).length;
     $("cStatus").textContent=n?n+" order"+(n>1?"s":"")+" to prepare":"All clear";
     return;
   }
   const by=st=>orders.filter(o=>o.data.status===st);
-  const news=by("new").sort((a,b)=>b.data.createdAt-a.data.createdAt);
-  const prep=by("done").sort((a,b)=>b.data.createdAt-a.data.createdAt);
-  const rdy=by("ready").sort((a,b)=>b.data.createdAt-a.data.createdAt);
+  const news=by("new").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const prep=by("done").sort((a,b)=>a.data.createdAt-b.data.createdAt);
+  const rdy=by("ready").sort((a,b)=>a.data.createdAt-b.data.createdAt);
   const served=by("served").sort((a,b)=>(b.data.doneAt||0)-(a.data.doneAt||0)).slice(0,40);
   if(!news.length)lists.new.append(el("div",{class:"empty",text:"No new orders"}));
   news.forEach(o=>lists.new.append(orderCard(o)));
@@ -649,10 +649,10 @@ async function pull(){
   try{store.set("inf_cache",JSON.stringify(data.slice(0,60)))}catch(e){}
   const next=data.map(toOrder);
   if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
-    if(gone.length&&state.mode==="cashier"){alert2(gone.join(" · "));loud("new")}}
+    if(gone.length&&state.mode==="cashier"){alert2(gone.join(" · "));if(state.station!=="all")loud("new")}}
   next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>prevSt.set(o.id+":"+ix,it.st||"x")));
   loadExtras();
-  if(!firstSnap){let nw=false;next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&o.data.status!=="done"&&hasStn(o)){nw=true;freshIds.add(o.id)}});if(nw&&state.mode==="cashier"){beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
+  if(!firstSnap){let nw=false;next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&o.data.status!=="done"&&hasStn(o)){nw=true;freshIds.add(o.id)}});if(nw&&state.mode==="cashier"&&state.station!=="all"){beep();try{navigator.vibrate&&navigator.vibrate(200)}catch(e){}}}
   firstSnap=false;orders=next;renderCashier();checkReady();
 }
 function subscribe(){
@@ -665,6 +665,7 @@ try{orders=JSON.parse(store.get("inf_cache")||"[]").map(toOrder)}catch(e){}
 $("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
 $("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 renderTabs();renderMenu();
+const H0=location.hash;
 applyHash();
 addEventListener("hashchange",applyHash);
 
@@ -674,16 +675,17 @@ let signup=false;
 const slug=u=>u.trim().toLowerCase().replace(/[^a-z0-9]+/g,"");
 const mail=u=>slug(u)+"@staff.infinity-beach.club";
 function lgMsg(t,ok){const m=$("lgMsg");m.textContent=t||"";m.classList.toggle("ok",!!ok)}
-function setSignup(v){signup=v;$("lgNameWrap").style.display=v?"block":"none";$("lgGo").textContent=v?"Create my account":"Log in";$("lgSwitch").textContent=v?"I already have an account":"First time? Create my account";lgMsg("")}
+function setSignup(v){signup=v;$("lgNameWrap").style.display=$("lgPosWrap").style.display=v?"block":"none";$("lgGo").textContent=v?"Create my account":"Log in";$("lgSwitch").textContent=v?"I already have an account":"First time? Create my account";lgMsg("")}
 $("lgSwitch").onclick=()=>setSignup(!signup);
 $("lgGo").onclick=async()=>{
   const u=$("lgUser").value,p=$("lgPass").value,n=$("lgName").value.trim();
   if(slug(u).length<2){lgMsg("Enter your username.");return}
   if(p.length<6){lgMsg("Password: at least 6 characters.");return}
   if(signup&&!n){lgMsg("Enter your name.");return}
+  if(signup&&!$("lgPos").value){lgMsg("Choose your position.");return}
   lgMsg("…",true);
   if(signup){
-    const {data,error}=await SUPA.auth.signUp({email:mail(u),password:p,options:{data:{name:n}}});
+    const {data,error}=await SUPA.auth.signUp({email:mail(u),password:p,options:{data:{name:n,position:$("lgPos").value}}});
     if(error){lgMsg(error.message);return}
     if(!data.session){lgMsg("Account created, but it needs to be confirmed by the manager.",true);return}
   }else{
@@ -700,17 +702,20 @@ async function start(){
   let {data:me}=await SUPA.from("staff").select("*").eq("id",uid).maybeSingle();
   if(!me){
     const nm=(session.user.user_metadata&&session.user.user_metadata.name)||"Staff";
-    await SUPA.from("staff").insert({id:uid,name:nm});
+    const ps=session.user.user_metadata&&session.user.user_metadata.position;
+    await SUPA.from("staff").insert({id:uid,name:nm,position:POS[ps]?ps:"waiter"});
     ({data:me}=await SUPA.from("staff").select("*").eq("id",uid).maybeSingle());
   }
   state.me=me;$("btnOut").style.display="";
   if(!me||!me.active){
-    $("login").classList.add("show");$("lgNameWrap").style.display="none";$("lgUser").parentElement;
+    $("login").classList.add("show");$("lgNameWrap").style.display=$("lgPosWrap").style.display="none";
     $("lgSub").textContent="Hello "+(me?me.name:"")+" – your account is waiting for the manager to activate it. Try again in a moment.";
     $("lgGo").textContent="Check again";$("lgGo").onclick=()=>location.reload();$("lgSwitch").style.display="none";$("lgUser").style.display=$("lgPass").style.display="none";
     document.querySelectorAll("#login label").forEach(l=>l.style.display="none");return}
   $("login").classList.remove("show");
   $("inName").value=me.name;
+  if(role()==="cashier"&&!H0){state.station="all";setMode("cashier");renderStations()}
+  lockRole();pushUi();
   if(me.is_admin){$("btnStaff").style.display="";$("btnStaff").onclick=openAdmin}
   await loadShift();gate();
   banner("");subscribe();
@@ -773,6 +778,10 @@ async function openAdmin(){
       if(r.id===state.me.id)return;
       await SUPA.from("staff").update({active:!r.active}).eq("id",r.id);openAdmin()}});
     const row=el("div",{class:"row",style:"flex-wrap:wrap"},el("b",{text:r.name}),el("small",{text:r.is_admin?"manager":""}),b);
+    if(!r.is_admin){const sel=el("select",{style:"padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:var(--card);color:var(--ink)"});
+      Object.entries(POS).forEach(([k,l])=>sel.append(el("option",{value:k,text:l})));sel.value=POS[r.position]?r.position:"waiter";
+      sel.onchange=async()=>{const {error}=await SUPA.from("staff").update({position:sel.value}).eq("id",r.id);if(error)alert("Could not change position.");openAdmin()};
+      row.append(sel)}
     if(r.id!==state.me.id){
       const rp=el("button",{text:"Reset password"});
       const box=el("div",{style:"display:none;width:100%;gap:8px;margin-top:6px"});
