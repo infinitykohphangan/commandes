@@ -381,7 +381,13 @@ const MENU=[
 const $=id=>document.getElementById(id);
 /* table field opens on the number pad; ABC switches to the letter keyboard */
 function abcKey(inp){
-  const b=el("button",{type:"button",class:"abc",text:"ABC",onclick:()=>{const num=inp.getAttribute("inputmode")==="numeric";inp.setAttribute("inputmode",num?"text":"numeric");b.textContent=num?"123":"ABC";inp.blur();inp.focus()}});
+  // iPhone keeps the same keyboard if only inputmode changes, so focus moves to a fresh copy of the field
+  const b=el("button",{type:"button",class:"abc",text:"ABC",onclick:()=>{
+    const old=row.querySelector("input"),num=old.getAttribute("inputmode")==="numeric";
+    const n=old.cloneNode();n.value=old.value;n.oninput=old.oninput;n.setAttribute("inputmode",num?"text":"numeric");
+    old.removeAttribute("id");old.after(n);n.focus();old.remove();b.textContent=num?"123":"ABC";
+    try{n.setSelectionRange(n.value.length,n.value.length)}catch(e){}}});
+  b.addEventListener("mousedown",e=>e.preventDefault()); // the keyboard stays open while tapping
   const row=el("div",{class:"abcrow"});inp.replaceWith(row);row.append(inp,b);
 }
 function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==="class")e.className=props[k];else if(k==="text")e.textContent=props[k];else if(k.startsWith("on"))e.addEventListener(k.slice(2),props[k]);else e.setAttribute(k,props[k]);}for(const c of kids.flat())if(c!=null)e.append(c.nodeType?c:document.createTextNode(c));return e}
@@ -405,7 +411,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-34",LATE_MIN=15;
+const VER="2026-12-22-35",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -544,7 +550,7 @@ function openCart(){
   const h2=el("h2",{text:title(table)});
   // same value as the Table field on the main screen
   const tn=el("input",{class:"ni",id:"cartTable",autocomplete:"off",inputmode:"numeric",placeholder:"e.g. 12",style:"font-size:19px;font-weight:700"});tn.value=$("inTable").value;
-  tn.addEventListener("input",()=>{$("inTable").value=tn.value;store.set("inf_table",tn.value);h2.textContent=title(tn.value.trim())});
+  tn.oninput=e=>{const v=e.target.value;$("inTable").value=v;store.set("inf_table",v);h2.textContent=title(v.trim())};
   sh.append(h2,el("h3",{text:"Table"}),tn);abcKey(tn);
   const box=el("div");sh.append(box);
   const tot=el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{id:"cartTot",text:fmt(cartTotal())}));
@@ -854,7 +860,7 @@ function subscribe(){
 /* ---------- init ---------- */
 $("inTable").value=store.get("inf_table");
 try{orders=JSON.parse(store.get("inf_cache")||"[]").map(toOrder)}catch(e){}
-$("inTable").addEventListener("input",e=>store.set("inf_table",e.target.value));
+$("inTable").oninput=e=>store.set("inf_table",e.target.value);
 abcKey($("inTable"));
 $("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 try{state.cart=JSON.parse(store.get("inf_cart")||"[]")||[];$("shCart")._onote=store.get("inf_onote")||""}catch(e){}
