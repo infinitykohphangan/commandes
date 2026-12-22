@@ -251,7 +251,11 @@ li.vd,.ir.vd .tx{text-decoration:line-through;color:var(--mute)}
 .legend{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px;font-size:12px;font-weight:800}
 .legend span{border-radius:6px;padding:3px 8px}
 .mt.lt{color:var(--bad);font-weight:800}
-#ovOrders .sheet,#ovSold .sheet{max-height:88vh;overflow:auto}
+#ovOrders .sheet,#ovSold .sheet{max-height:88vh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.shd{position:sticky;top:-16px;z-index:2;display:flex;align-items:center;gap:10px;background:var(--card);margin:-16px -14px 4px;padding:14px 14px 10px;border-bottom:1px solid var(--line)}
+.shd h2{flex:1;margin:0}
+.shd button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:11px 16px;font-weight:800;white-space:nowrap}
+.shd .x{background:var(--ink);border-color:var(--ink);color:var(--card)}
 .oo{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
 .oo .h{display:flex;justify-content:space-between;font-weight:800;margin-bottom:4px}
 .oo .l{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line)}
@@ -384,7 +388,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-28",LATE_MIN=15;
+const VER="2026-12-22-29",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1017,7 +1021,7 @@ async function toggleSold(name){
 }
 function drawSold(){
   const sh=$("shSold");sh.textContent="";
-  sh.append(el("h2",{text:"Sold out"}));
+  sh.append(sheetHead("Sold out","ovSold"));
   const inp=el("input",{placeholder:"Search an item to mark sold out…",type:"search"});inp.value=soldQ;
   inp.addEventListener("input",()=>{soldQ=inp.value;drawSold();const n=$("shSold").querySelector("input");n.focus();n.setSelectionRange(soldQ.length,soldQ.length)});
   sh.append(inp);
@@ -1032,12 +1036,14 @@ function drawSold(){
 function openSold(){soldQ="";drawSold();openOv("ovSold");loadExtras()}
 $("btnSold").onclick=openSold;$("btnSold2").onclick=openSold;
 $("ovSold").addEventListener("click",e=>{if(e.target.id==="ovSold")closeOv("ovSold")});
+/* title bar that stays on screen while a long list scrolls */
+const sheetHead=(title,ov,back)=>el("div",{class:"shd"},back?el("button",{class:"back",text:"←","aria-label":"All orders",onclick:back}):null,el("h2",{text:title}),el("button",{class:"x",text:"✕ Close",onclick:()=>closeOv(ov)}));
 /* ---------- waiter: orders + cancel ---------- */
 let sureKey="";
 function drawOrders(){
   const sh=$("shOrders");sh.textContent="";
   if(viewTable)return drawTable(sh);
-  sh.append(el("h2",{text:"Orders (last 8 hours)"}));
+  sh.append(sheetHead("Orders (last 8 hours)","ovOrders"));
   const cut=Date.now()-8*3600e3;
   const list=orders.filter(o=>o.data.createdAt>=cut).sort((a,b)=>b.data.createdAt-a.data.createdAt);
   getQ().slice().reverse().forEach(r=>{
@@ -1099,8 +1105,7 @@ function billTab(b){const l=allTabs().filter(t=>t.key===tKey(b.table_no)&&t.orde
 const tableTotal=list=>list.reduce((a,o)=>a+(Array.isArray(o.data.items)?o.data.items:[]).reduce((x,i)=>x+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0),0);
 function drawTable(sh){
   const list=tableOrders(viewTable),asked=billAsked(viewTable);
-  const back=()=>el("button",{class:"ghost back",text:"← All orders",onclick:()=>showTable("")});
-  sh.append(back(),el("h2",{text:"Table "+viewTable}));
+  sh.append(sheetHead("Table "+viewTable,"ovOrders",()=>showTable("")));
   if(!list.length)sh.append(el("div",{class:"empty",text:"No open order for this table"}));
   list.forEach(o=>sh.append(orderRows(o)));
   if(list.length)sh.append(el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{text:fmt(tableTotal(list))})));
