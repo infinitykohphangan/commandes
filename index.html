@@ -177,10 +177,6 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:12px 0 0}
 .sent{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:70;background:var(--acc);color:#fff;padding:18px 26px;border-radius:16px;font-weight:700;font-size:20px;display:none;box-shadow:0 10px 30px #0006}
 .sent.show{display:block}
-.ord .act{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-weight:700;color:var(--mute)}
-.ord .act span{flex:1}
-.ord .addh{margin-top:14px;border-top:3px dashed #7c3aed;padding-top:8px;color:#7c3aed;font-weight:800;font-size:17px}
-.addb{display:inline-block;margin-left:8px;background:#7c3aed;color:#fff;border-radius:8px;padding:2px 8px;font-size:15px;vertical-align:middle}
 .vt{display:flex;gap:8px;padding:0 14px 10px;background:var(--card)}
 .vt input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--bg);color:var(--ink)}
 .vt button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-weight:700}
@@ -370,7 +366,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-24",LATE_MIN=15;
+const VER="2026-12-22-25",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -481,25 +477,15 @@ function openCart(){
   drawLines();sh.append(tot,el("h3",{text:"Order note"}),onote,send,el("button",{class:"ghost",text:"Keep adding items",onclick:()=>closeOv("ovCart")}),el("button",{class:"ghost",text:"Clear order",onclick:()=>{state.cart=[];sh._onote="";afterChange()}}));
   openOv("ovCart");
 }
-function askSame(sh,table,tab){
-  const box=$("shCart");box.textContent="";
-  box.append(el("h2",{text:"Table "+table+" is already open"}),
-    el("div",{class:"empty",text:fmt(tableTotal(tab.orders))+" · since "+hm(tab.orders[0].data.createdAt)}),
-    el("button",{class:"big",text:"➕ Same client – add to the bill",onclick:()=>sendOrder(sh,"same")}),
-    el("button",{class:"ghost",text:"🆕 New client",onclick:()=>sendOrder(sh,"new")}),
-    el("button",{class:"ghost",text:"Back",onclick:openCart}));
-}
-async function sendOrder(sh,choice){
+async function sendOrder(sh){
   const table=$("inTable").value.trim(),name=state.me&&state.me.name;
   if(!table){alert2("Please enter the table first.");return}
   if(!state.me||!state.me.active){alert2("Account not active yet.");return}
   if(state.sending||!state.cart.length)return;
   const so=state.cart.filter(l=>soldSet.has(l.base));
   if(so.length){alert2("Sold out: "+so.map(l=>l.base).join(", ")+" – please remove it.");return}
-  const tab=openTab(table);
-  if(!choice&&tab&&tab.orders.some(o=>!allVoid(o))){askSame(sh,table,tab);return}
   state.sending=true;
-  const row={id:(crypto.randomUUID?crypto.randomUUID():"o"+Date.now()+Math.random().toString(16).slice(2)),created_at:new Date().toISOString(),table_no:table,new_client:choice==="new",server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
+  const row={id:(crypto.randomUUID?crypto.randomUUID():"o"+Date.now()+Math.random().toString(16).slice(2)),created_at:new Date().toISOString(),table_no:table,server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
     items:state.cart.map(l=>({name:lineLabel(l),qty:l.qty,price:l.price==null?null:l.price,note:l.note||"",dest:l.dest,cat:l.cat})),
     total:cartTotal()};
   try{
@@ -603,7 +589,6 @@ const open_=o=>(Array.isArray(o.data.items)?o.data.items:[]).some(i=>{const x=iS
 const today=o=>o.data.createdAt>=dayStart()||open_(o);
 const newestFirst=(a,b)=>b.data.createdAt-a.data.createdAt;
 const getAck=()=>{try{return JSON.parse(store.get("inf_ack")||"[]")}catch(e){return[]}};
-const isAddition=o=>allTabs().some(t=>t.orders.findIndex(x=>x.id===o.id)>0);
 function stationCard(o){
   const d=o.data;const mine=stationItems(o);
   if(!mine.length)return null;
@@ -612,7 +597,7 @@ function stationCard(o){
   const sts=mine.map(({it})=>iState(o,it));
   const gone=sts.every(x=>x==="picked"||x==="void");
   const card=el("div",{class:"ord"+(gone?" done":pend.length?"":" waitp")+(late||sts.every(x=>x==="void")?" late":"")+(freshIds.has(o.id)&&!gone?" fresh":"")});
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table},isAddition(o)?el("span",{class:"addb",text:"➕ ADD"}):null),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
   if(pend.some(({it})=>!it.tk))card.append(el("button",{class:"allr take",style:"background:#f59e0b;color:#1d1d1b;font-size:20px;padding:16px",text:"🔔 TAKE ORDER",onclick:async()=>{
     try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}}));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
@@ -627,36 +612,28 @@ function stationCard(o){
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
   return card;
 }
-const isLate=o=>(o.data.status==="new"||o.data.status==="done")&&open_(o)&&Math.round((Date.now()-o.data.createdAt)/60000)>=LATE_MIN;
-function orderPart(card,o,i){
-  const d=o.data,done=d.status==="served";
+function orderCard(o){
+  const d=o.data;const done=d.status==="served";
   const items=Array.isArray(d.items)?d.items:[];
-  if(i)card.append(el("div",{class:"addh",text:"➕ ADDED "+hm(d.createdAt)+" · "+(d.server||"")}));
+  const card=el("div",{class:"ord"+(done?" done":"")+(freshIds.has(o.id)?" fresh":"")});
+  const out=items.filter(i=>iState(o,i)==="picked").length;
+  const mins0=Math.round((Date.now()-d.createdAt)/60000),late0=(d.status==="new"||d.status==="done")&&items.some(i=>{const x=iState(o,i);return x==="new"||x==="ready"})&&mins0>=LATE_MIN;
+  if(late0)card.classList.add("late");
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+d.table}),el("span",{class:"mt"+(late0?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+" · "+out+"/"+items.length+" out"+(entered(o)?" · ENTERED ✔":"")+(late0?" ⏱":"")})));
   for(const dest of ["Kitchen","Bar"]){
-    const its=items.filter(x=>x.dest===dest);if(!its.length)continue;
+    const its=items.map((i,ix)=>({i,ix})).filter(x=>x.i.dest===dest);if(!its.length)continue;
     card.append(el("h4",{text:dest}));
-    const ul=el("ul");its.forEach(i=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔"+(i.by?" · "+i.by:""):"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
+    const ul=el("ul");its.forEach(({i})=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔"+(i.by?" · "+i.by:""):"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
     card.append(ul);
   }
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
-  const act=el("div",{class:"act"},el("span",{text:entered(o)?"ENTERED ✔":""}));
-  if(toEnter(o))act.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setEntered(o,true)}));
-  if(done)act.append(el("button",{class:"re",text:"Reopen",onclick:async()=>{await setItems(o.id,allIdx(o),"new");if(!entered(o))await setStatus(o.id,"new")}}));
-  else if(entered(o))act.append(el("button",{class:"re",text:"Back",onclick:()=>setEntered(o,false)}));
-  card.append(act);
-}
-function orderCard(tab){
-  const list=tab.orders,first=list[0].data,last=list[list.length-1].data;
-  const items=list.flatMap(o=>(Array.isArray(o.data.items)?o.data.items:[]).map(i=>({o,i})));
-  const card=el("div",{class:"ord"+(list.every(o=>o.data.status==="served")?" done":"")+(list.some(o=>freshIds.has(o.id))?" fresh":"")});
-  const out=items.filter(x=>iState(x.o,x.i)==="picked").length,late=list.some(isLate);
-  if(late)card.classList.add("late");
-  const names=[...new Set(list.map(o=>o.data.server).filter(x=>x))].join(", ");
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+first.table}),el("span",{class:"mt"+(late?" lt":""),text:names+" · "+ago(last.createdAt)+" · "+out+"/"+items.length+" out"+(tab.paid?" · BILL DONE ✔":"")+(late?" ⏱":"")})));
-  list.forEach((o,i)=>orderPart(card,o,i));
-  const missing=items.some(x=>x.i.price==null);
-  card.append(el("div",{class:"ft"},el("span",{text:"TOTAL"}),el("span",null,fmt(tableTotal(list)),missing?el("small",{text:" + unpriced items"}):null)));
-  return card;
+  const missing=items.some(i=>i.price==null);
+  const liveTot=items.reduce((a,i)=>a+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0);
+  const ft=el("div",{class:"ft"},el("span",null,fmt(liveTot),missing?el("small",{text:" + unpriced items"}):null));
+  if(toEnter(o))ft.append(el("button",{class:"go",text:"Entered ✔",onclick:()=>setEntered(o,true)}));
+  if(done)ft.append(el("button",{class:"re",text:"Reopen",onclick:async()=>{await setItems(o.id,allIdx(o),"new");if(!entered(o))await setStatus(o.id,"new")}}));
+  else if(entered(o)){ft.append(el("button",{class:"re",text:"Back",onclick:()=>setEntered(o,false)}))}
+  card.append(ft);return card;
 }
 async function setEntered(o,yes){
   const now=new Date().toISOString(),served=o.data.status==="served";
@@ -682,13 +659,12 @@ function renderCashier(){
   }
   ["hPrep","hReady","hDone"].forEach(id=>{const e=$(id);if(e)e.style.display="none"});
   if(!list.length)lists.new.append(el("div",{class:"empty",text:"No orders yet"}));
-  // one card per client and table; the one with the latest order on top
-  allTabs().sort((a,b)=>newestFirst(a.orders[a.orders.length-1],b.orders[b.orders.length-1])).forEach(t=>lists.new.append(orderCard(t)));
+  list.forEach(o=>lists.new.append(orderCard(o)));
   const n=list.filter(toEnter).length;
   $("cStatus").textContent=n?n+" new order"+(n>1?"s":"")+" to enter":"All clear";
 }
 setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
-const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total,newClient:!!r.new_client}});
+const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total}});
 let pollT=null,chan=null,alerted=new Set(),audioCtx=null;
 function ensureAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume()}catch(e){}}
 addEventListener("pointerdown",()=>{ensureAudio();setTimeout(checkReady,50)});
@@ -1040,28 +1016,14 @@ function orderRows(o){
 let viewTable="",bills=[];
 const tKey=t=>String(t||"").trim().toLowerCase().replace(/^table\s*/,"");
 const openBills=()=>bills.filter(b=>!b.done_at);
-// A "tab" = one client at one table. A new tab starts when the waiter chose "New client", or after "Bill done".
-const bTime=v=>new Date(v).getTime();
-function allTabs(){
-  const byTable={},out=[];
-  orders.filter(today).sort((a,b)=>a.data.createdAt-b.data.createdAt).forEach(o=>(byTable[tKey(o.data.table)]=byTable[tKey(o.data.table)]||[]).push(o));
-  Object.keys(byTable).forEach(k=>{
-    const tb=bills.filter(x=>tKey(x.table_no)===k);
-    // a closed bill only closes the tab it was asked for (60 s margin for phone clocks)
-    const closedBy=(t,before,askedBefore=Infinity)=>tb.some(x=>x.done_at&&bTime(x.created_at)<askedBefore&&bTime(x.created_at)>=t.orders[0].data.createdAt-60000&&bTime(x.done_at)>t.orders[t.orders.length-1].data.createdAt&&bTime(x.done_at)<=before);
-    let t=null;
-    byTable[k].forEach(o=>{if(!t||o.data.newClient||closedBy(t,o.data.createdAt)){if(t){t.over=true;t.paid=closedBy(t,Infinity,o.data.createdAt)}out.push(t={key:k,orders:[]})}t.orders.push(o)});
-    t.paid=closedBy(t,Infinity);t.over=t.paid;
-  });
-  return out;
+function tableOrders(t){
+  // only what was ordered since the last bill that the cashier closed for this table
+  const since=Math.max(0,...bills.filter(b=>b.done_at&&tKey(b.table_no)===tKey(t)).map(b=>new Date(b.created_at).getTime()));
+  return orders.filter(o=>tKey(o.data.table)===tKey(t)&&o.data.createdAt>since&&today(o)).sort(newestFirst);
 }
-const openTab=name=>allTabs().find(t=>t.key===tKey(name)&&!t.over);
-function tableOrders(name){const t=openTab(name);return t?t.orders.slice().sort(newestFirst):[]}
-function billTab(b){const l=allTabs().filter(t=>t.key===tKey(b.table_no)&&t.orders[0].data.createdAt-60000<=bTime(b.created_at));return l.length?l[l.length-1].orders:[]}
 const tableTotal=list=>list.reduce((a,o)=>a+(Array.isArray(o.data.items)?o.data.items:[]).reduce((x,i)=>x+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0),0);
 function drawTable(sh){
-  const list=tableOrders(viewTable),first=list.length?list[list.length-1].data.createdAt:0;
-  const asked=openBills().some(b=>tKey(b.table_no)===tKey(viewTable)&&(!list.length||bTime(b.created_at)>=first-60000));
+  const list=tableOrders(viewTable),asked=openBills().some(b=>tKey(b.table_no)===tKey(viewTable));
   sh.append(el("h2",{text:"Table "+viewTable}));
   if(!list.length)sh.append(el("div",{class:"empty",text:"No open order for this table"}));
   list.forEach(o=>sh.append(orderRows(o)));
@@ -1076,7 +1038,6 @@ async function askBill(t,btn){
     const list=tableOrders(t),no=list.length?list[0].data.table:t;
     const {error}=await SUPA.from("bill_requests").insert({table_no:no,server_id:state.me.id,server_name:state.me.name});
     if(error&&error.code!=="23505")throw error;
-    if(error){await pull();if(!openBills().some(b=>tKey(b.table_no)===tKey(t)&&bTime(b.created_at)>=list[list.length-1].data.createdAt-60000)){btn.disabled=false;alert2("An older bill for this table is still open – ask the cashier to tap Bill done first");return}}
     await pull();drawOrders();alert2("🧾 Bill asked for table "+no);
   }catch(e){btn.disabled=false;alert2("Could not send – check the Wi-Fi and try again")}
 }
@@ -1084,7 +1045,7 @@ async function billDone(id){try{const {error}=await SUPA.from("bill_requests").u
 function renderBills(){
   const box=$("billBox");box.textContent="";
   if(role()!=="cashier")return;
-  openBills().forEach(b=>{const list=billTab(b);
+  openBills().forEach(b=>{const list=tableOrders(b.table_no);
     box.append(el("div",{class:"bill"},el("span",{text:"🧾 BILL – Table "+b.table_no},el("small",{text:(b.server_name||"")+" · "+ago(new Date(b.created_at).getTime())+(list.length?" · "+fmt(tableTotal(list)):"")})),el("button",{text:"Bill done ✔",onclick:()=>billDone(b.id)})))});
 }
 function viewTableNow(){const t=$("inView").value.trim();if(!t){$("inView").focus();return}viewTable=t;$("inView").blur();drawOrders();openOv("ovOrders");pull().then(()=>{if($("ovOrders").classList.contains("show"))drawOrders()})}
