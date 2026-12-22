@@ -146,6 +146,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
     <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" placeholder="e.g. 12 or Beach 4"></div>
   </div>
   <div class="tools"><button id="btnOrders">📋 Orders</button><button id="btnSold">🚫 Sold out</button><button id="btnPush" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f">🔔 Turn on alerts</button></div>
+  <div class="vt"><input id="inView" autocomplete="off" inputmode="numeric" placeholder="Table n°"><button id="btnView">🔎 View table</button></div>
   <div class="stk"><div class="tabs" id="tabs"></div><div class="tabs sub" id="subtabs"></div></div>
   <div class="search"><input id="q" type="search" placeholder="Search the menu…" autocomplete="off"></div>
   <div id="menuList"></div>
@@ -176,6 +177,12 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .tot{display:flex;justify-content:space-between;font-weight:700;font-size:18px;padding:12px 0 0}
 .sent{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%);z-index:70;background:var(--acc);color:#fff;padding:18px 26px;border-radius:16px;font-weight:700;font-size:20px;display:none;box-shadow:0 10px 30px #0006}
 .sent.show{display:block}
+.vt{display:flex;gap:8px;padding:0 14px 10px;background:var(--card)}
+.vt input{flex:1;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:17px;background:var(--bg);color:var(--ink)}
+.vt button{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px 14px;font-weight:700}
+.bill{display:flex;align-items:center;gap:12px;background:#7c3aed;color:#fff;border-radius:14px;padding:14px;margin-bottom:10px;font-weight:800;font-size:20px}
+.bill span{flex:1}.bill small{display:block;font-weight:600;font-size:14px;opacity:.9}
+.bill button{border:0;background:#fff;color:#5b21b6;border-radius:10px;padding:14px;font-weight:800;font-size:16px}
 </style>
 <div class="ov" id="ovItem"><div class="sheet" id="shItem"></div></div>
 <div class="ov" id="ovCart"><div class="sheet" id="shCart"></div></div>
@@ -264,6 +271,7 @@ header h1{white-space:nowrap}
     <div class="st" id="cStatus">Connecting…</div>
     <button id="btnSold2">🚫 Sold out</button><button id="btnPush2" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f">🔔 Turn on alerts</button><button id="btnSound">🔔 Sound on</button>
   </div>
+  <div id="billBox"></div>
   <div class="stn" id="stnTabs"></div>
   <div class="stn c2" id="catTabs"></div>
   <div class="legend" id="legend"><span style="background:#fef3c7;color:#78350f">⏳ WAIT = being prepared</span><span style="background:#16a34a;color:#fff">READY = to pick up</span><span style="background:#dbeafe;color:#1e3a8a">GONE ✔ = already served</span><span style="background:#dc2626;color:#fff">CANCELLED</span></div>
@@ -358,7 +366,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-22",LATE_MIN=15;
+const VER="2026-12-22-23",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -554,7 +562,7 @@ const entered=o=>!!o.data.enteredAt;
 const allVoid=o=>{const l=Array.isArray(o.data.items)?o.data.items:[];return l.length>0&&l.every(i=>iState(o,i)==="void")};
 const toEnter=o=>!entered(o)&&!allVoid(o);
 // cashier staff: ring until entered. Kitchen / bar: ring until taken. Boss: only once (in pull)
-const cashWaiting=()=>role()==="cashier"&&orders.some(o=>today(o)&&toEnter(o)&&o.data.serverId!==state.me.id);
+const cashWaiting=()=>role()==="cashier"&&openBills().some(b=>b.server_id!==state.me.id)||role()==="cashier"&&orders.some(o=>today(o)&&toEnter(o)&&o.data.serverId!==state.me.id);
 const waiting=()=>!!state.me&&!state.me.is_admin&&(cashWaiting()||stnWaiting());
 const stnWaiting=()=>state.mode==="cashier"&&state.station!=="all"&&orders.some(o=>(Array.isArray(o.data.items)?o.data.items:[]).some(i=>i.dest===state.station&&!i.tk&&iState(o,i)==="new"));
 setInterval(()=>{if(state.me&&Date.now()-lastBeep>2500&&waiting())beep()},1000);
@@ -633,6 +641,7 @@ async function setEntered(o,yes){
   try{const {error}=await SUPA.from("food_orders").update(patch).eq("id",o.id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
 async function setStatus(id,status){try{const {error}=await SUPA.from("food_orders").update({status,done_at:new Date().toISOString()}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
 function renderCashier(){
+  renderBills();
   const lists={new:$("newList"),done:$("prepList"),ready:$("readyList"),served:$("doneList")};
   Object.values(lists).forEach(l=>l.textContent="");
   const stn=state.station!=="all";
@@ -697,6 +706,12 @@ async function pull(){
   if(error){$("cStatus").textContent="Connection problem – showing last known orders";return}
   try{store.set("inf_cache",JSON.stringify(data.slice(0,120)))}catch(e){}
   const next=data.map(toOrder);
+  try{const r=await SUPA.from("bill_requests").select("*").gte("created_at",new Date(dayStart()).toISOString()).order("created_at",{ascending:true});
+    if(!r.error&&r.data){
+      // new bill request: sound at the cashier (the loop below repeats it for cashier staff until "Bill done")
+      if(!firstSnap&&role()==="cashier"&&r.data.some(b=>!b.done_at&&b.server_id!==state.me.id&&!bills.some(x=>x.id===b.id)))beep();
+      bills=r.data.map(b=>Object.assign({},b))}
+  }catch(e){}
   if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(role()==="cashier"||state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
     if(gone.length){const msg=gone.join(" · ");
       if(role()==="cashier"){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("cancel")}
@@ -710,7 +725,7 @@ async function pull(){
 }
 function subscribe(){
   pull();clearInterval(pollT);pollT=setInterval(pull,6000);
-  try{if(chan)SUPA.removeChannel(chan);chan=SUPA.channel("fo").on("postgres_changes",{event:"*",schema:"public",table:"food_orders"},()=>pull()).subscribe()}catch(e){}
+  try{if(chan)SUPA.removeChannel(chan);chan=SUPA.channel("fo").on("postgres_changes",{event:"*",schema:"public",table:"food_orders"},()=>pull()).on("postgres_changes",{event:"*",schema:"public",table:"bill_requests"},()=>pull()).subscribe()}catch(e){}
 }
 /* ---------- init ---------- */
 $("inTable").value=store.get("inf_table");
@@ -968,6 +983,7 @@ $("ovSold").addEventListener("click",e=>{if(e.target.id==="ovSold")closeOv("ovSo
 let sureKey="";
 function drawOrders(){
   const sh=$("shOrders");sh.textContent="";
+  if(viewTable)return drawTable(sh);
   sh.append(el("h2",{text:"Orders (last 8 hours)"}));
   const cut=Date.now()-8*3600e3;
   const list=orders.filter(o=>o.data.createdAt>=cut).sort((a,b)=>b.data.createdAt-a.data.createdAt);
@@ -978,6 +994,10 @@ function drawOrders(){
   drawDead(sh);
   if(!list.length&&!getQ().length&&!getDead().length)sh.append(el("div",{class:"empty",text:"No recent orders"}));
   list.forEach(o=>{
+    sh.append(orderRows(o));});
+  sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
+}
+function orderRows(o){
     const items=Array.isArray(o.data.items)?o.data.items:[];
     const card=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+o.data.table}),el("small",{text:(o.data.server||"")+" · "+hm(o.data.createdAt)})));
     items.forEach((it,ix)=>{
@@ -990,11 +1010,48 @@ function drawOrders(){
       }
       card.append(row);
     });
-    sh.append(card);
-  });
-  sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
+    return card;
 }
-$("btnOrders").onclick=()=>{drawOrders();openOv("ovOrders")};
+/* ---------- one table + ask bill ---------- */
+let viewTable="",bills=[];
+const tKey=t=>String(t||"").trim().toLowerCase().replace(/^table\s*/,"");
+const openBills=()=>bills.filter(b=>!b.done_at);
+function tableOrders(t){
+  // only what was ordered since the last bill that the cashier closed for this table
+  const since=Math.max(0,...bills.filter(b=>b.done_at&&tKey(b.table_no)===tKey(t)).map(b=>new Date(b.created_at).getTime()));
+  return orders.filter(o=>tKey(o.data.table)===tKey(t)&&o.data.createdAt>since&&today(o)).sort(newestFirst);
+}
+const tableTotal=list=>list.reduce((a,o)=>a+(Array.isArray(o.data.items)?o.data.items:[]).reduce((x,i)=>x+(iState(o,i)==="void"||i.price==null?0:i.price*i.qty),0),0);
+function drawTable(sh){
+  const list=tableOrders(viewTable),asked=openBills().some(b=>tKey(b.table_no)===tKey(viewTable));
+  sh.append(el("h2",{text:"Table "+viewTable}));
+  if(!list.length)sh.append(el("div",{class:"empty",text:"No open order for this table"}));
+  list.forEach(o=>sh.append(orderRows(o)));
+  if(list.length)sh.append(el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{text:fmt(tableTotal(list))})));
+  const ask=el("button",{class:"big",text:asked?"✔ Bill asked – waiting for cashier":"🧾 Ask bill",onclick:()=>askBill(viewTable,ask)});
+  if(asked||!list.length)ask.disabled=true;
+  sh.append(ask,el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
+}
+async function askBill(t,btn){
+  btn.disabled=true;
+  try{
+    const list=tableOrders(t),no=list.length?list[0].data.table:t;
+    const {error}=await SUPA.from("bill_requests").insert({table_no:no,server_id:state.me.id,server_name:state.me.name});
+    if(error&&error.code!=="23505")throw error;
+    await pull();drawOrders();alert2("🧾 Bill asked for table "+no);
+  }catch(e){btn.disabled=false;alert2("Could not send – check the Wi-Fi and try again")}
+}
+async function billDone(id){try{const {error}=await SUPA.from("bill_requests").update({done_at:new Date().toISOString(),done_by:state.me.name}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
+function renderBills(){
+  const box=$("billBox");box.textContent="";
+  if(role()!=="cashier")return;
+  openBills().forEach(b=>{const list=tableOrders(b.table_no);
+    box.append(el("div",{class:"bill"},el("span",{text:"🧾 BILL – Table "+b.table_no},el("small",{text:(b.server_name||"")+" · "+ago(new Date(b.created_at).getTime())+(list.length?" · "+fmt(tableTotal(list)):"")})),el("button",{text:"Bill done ✔",onclick:()=>billDone(b.id)})))});
+}
+function viewTableNow(){const t=$("inView").value.trim();if(!t){$("inView").focus();return}viewTable=t;$("inView").blur();drawOrders();openOv("ovOrders");pull().then(()=>{if($("ovOrders").classList.contains("show"))drawOrders()})}
+$("btnView").onclick=viewTableNow;
+$("inView").addEventListener("keydown",e=>{if(e.key==="Enter")viewTableNow()});
+$("btnOrders").onclick=()=>{viewTable="";drawOrders();openOv("ovOrders")};
 $("ovOrders").addEventListener("click",e=>{if(e.target.id==="ovOrders")closeOv("ovOrders")});
 
 /* ---------- manager: menu editor ---------- */
