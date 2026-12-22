@@ -394,7 +394,7 @@ sc.secs=out})();
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-22-30",LATE_MIN=15;
+const VER="2026-12-22-31",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -513,7 +513,7 @@ function openCart(){
   };
   const afterChange=()=>{drawLines();$("cartTot").textContent=fmt(cartTotal());updateCartBar();renderMenu()};
   drawLines();sh.append(tot,el("h3",{text:"Order note"}),onote,send,el("button",{class:"ghost",text:"Keep adding items",onclick:()=>closeOv("ovCart")}),el("button",{class:"ghost",text:"Clear order",onclick:()=>{state.cart=[];sh._onote="";afterChange()}}));
-  openOv("ovCart");
+  openOv("ovCart");sh.scrollTop=0; // always open at the top, where the Table field is
 }
 function askSame(sh,table,tab){
   const box=$("shCart");box.textContent="";
