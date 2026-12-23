@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-51",LATE_MIN=15;
+const VER="2026-12-23-52",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -804,8 +804,8 @@ function renderCashier(){
   }
   ["hPrep","hReady","hDone"].forEach(id=>{const e=$(id);if(e)e.style.display="none"});
   if(!list.length)lists.new.append(el("div",{class:"empty",text:"No orders yet"}));
-  // one card per client and table; the one with the latest order on top
-  allTabs().sort((a,b)=>newestFirst(a.orders[a.orders.length-1],b.orders[b.orders.length-1])).forEach(t=>lists.new.append(orderCard(t)));
+  // one card per client and table; open tables first (latest order on top), closed ones at the bottom
+  allTabs().sort((a,b)=>(!!a.paid-!!b.paid)||newestFirst(a.orders[a.orders.length-1],b.orders[b.orders.length-1])).forEach(t=>lists.new.append(orderCard(t)));
   const n=list.filter(toEnter).length;
   $("cStatus").textContent=n?n+" new order"+(n>1?"s":"")+" to enter":"All clear";
 }
