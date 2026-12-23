@@ -411,7 +411,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-40",LATE_MIN=15;
+const VER="2026-12-23-41",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1286,7 +1286,14 @@ async function checkUpdate(){
 }
 setInterval(checkUpdate,120000);setTimeout(checkUpdate,8000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkUpdate()});
-if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
+if("serviceWorker" in navigator){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+  // a tapped notification: answer "I am up to date", close any open window and show the main screen
+  navigator.serviceWorker.addEventListener("message",e=>{
+    if(!e.data||e.data.type!=="inf-open")return;
+    if(e.ports[0])e.ports[0].postMessage("ok");
+    document.querySelectorAll(".ov.show").forEach(o=>o.classList.remove("show"));scrollTo(0,0);checkUpdate()});
+}
 // first render LAST: cached orders are drawn here, so everything must be declared above.
 // A display error must never stop login and sync.
 try{applyHash()}catch(e){console.error(e)}
