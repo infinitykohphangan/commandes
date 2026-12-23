@@ -411,7 +411,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-41",LATE_MIN=15;
+const VER="2026-12-23-42",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -718,7 +718,7 @@ function stationCard(o){
     try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}},bi("🔔 TAKE ORDER","🔔 အော်ဒါယူမည်")));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
     if(st==="void"){card.append(el("div",{class:"ir vd"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name,kitchenMy()&&myDish(it.name)?" – ပယ်ဖျက် CANCELLED":" – CANCELLED"))));return}
-    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name)),el("span",{class:"bd picked"},bi("GONE ✔"+(it.by?" · "+it.by:""),"ထွက်ပြီ ✔"))));return}
+    if(st==="picked"){card.append(el("div",{class:"ir"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name)),el("span",{class:"bd picked"},bi("GONE ✔"+(it.by?" · "+it.by:"")+(it.sb&&it.sb!==it.by?" → "+it.sb:""),"ထွက်ပြီ ✔"))));return}
     card.append(el("div",{class:"ir"},el("div",{class:"tx"},dishBi(it.qty+"× ",it.name),it.note?el("span",{class:"nt",text:"→ "+it.note}):null),
       el("button",{class:st==="ready"?"dn":"",onclick:()=>{
         if(st!=="ready")return setItems(o.id,[ix],"ready");
@@ -736,7 +736,7 @@ function orderPart(card,o,i){
   for(const dest of ["Kitchen","Bar"]){
     const its=items.filter(x=>x.dest===dest);if(!its.length)continue;
     card.append(el("h4",{text:dest}));
-    const ul=el("ul");its.forEach(i=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔"+(i.by?" · "+i.by:""):"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
+    const ul=el("ul");its.forEach(i=>{const st=iState(o,i);ul.append(el("li",{class:"s-"+st+(st==="void"?" vd":"")},el("span",{class:"pr",text:st==="void"?"":(i.price==null?"price ?":fmt(i.price*i.qty))}),el("span",{class:"bd "+st,text:st==="ready"?"READY":st==="void"?"CANCELLED":st==="picked"?"GONE ✔"+(i.by?" · "+i.by:"")+(i.sb&&i.sb!==i.by?" → "+i.sb:""):"⏳ WAIT"}),i.qty+"× "+i.name,i.note?el("span",{class:"nt",text:"→ "+i.note}):null))});
     card.append(ul);
   }
   if(d.note)card.append(el("div",{class:"on",text:"Note: "+d.note}));
