@@ -359,11 +359,11 @@ const MENU=[
  {t:"Beer, cider, alcopops",items:[["Singha",100],["Chang",100],["Tiger",100],["Leo",100],["Heineken",140],["San Miguel Light",140],["Corona",250],["Hoegaarden",250],["Magners",250],["White Claw",140],["Bacardi Breezer",140],["Smirnoff Ice",140],["Moos Apple Cider",140]]},
  {t:"Wine by glass",items:[["Glass white Familia Correa Lisoni Chardonnay",190],["Glass white Les Solstices Sauvignon",210],["Glass red Outstation Shiraz Cabernet",190],["Glass rosé Les Pins d'Aubanne",190],["Glass Prosecco",220]]},
  {t:"Wine by bottle",items:[["White Familia Correa Lisoni Chardonnay",990],["White Les Solstices Sauvignon",1050],["White Torresela Pinot Grigio",1190],["White Pa Road Marlborough Sauvignon",1350],["White Jean Marc Brocard Chablis",1750],["Rosé Les Pins d'Aubanne",990],["Rosé Domaine Fontval",1290],["Rosé Cuvée Désir",1450],["Red Outstation Shiraz Cabernet",990],["Red Ropiteau Pinot noir",1450],["Prosecco bottle",1290],["Laurent Perrier Champagne",5900],["Moët & Chandon Champagne",6400],["Ruinart Champagne",6900]]},
- {t:"Rum",items:[sb("Bacardi",130,2200),sb("Chalong Bay",130,2200),sb("Captain Morgan",130,2200),sb("Havana Club 3 anos",150,2800),sb("Havana Club 7 anos",260,4800)]},
+ {t:"Rum",items:[sb("Bacardi",130,2200),sb("Chalong Bay",130,2200),sb("Captain Morgan",130,2200),sb("Havana Club 3 anos",150,2800),sb("Havana Club 7 anos",260,4800),["Sang Som",null,[["Single",100]],null]]},
  {t:"Vodka",items:[sb("Smirnoff",130,2200),sb("Stolichnaya",130,2200),sb("Absolut",150,2600),sb("Grey Goose",230,4900),sb("Belvedere",230,4900),["Belvedere Mathusalem 6L",32000]]},
  {t:"Gin",items:[sb("Gordon's",130,2200),sb("Tanqueray",180,3200),sb("Bombay Sapphire",180,3200),sb("Hendricks",280,4900)]},
  {t:"Tequila",items:[sb("Sierra",130,2200),sb("Herradura Blanco",240,4200),["Tequila Rose",100]]},
- {t:"Whisky",items:[sb("J&B",130,2200),sb("Johnnie Walker Red",130,2200),sb("Heaven Hill",130,2200),sb("Wild Turkey",180,3000),sb("Jim Beam",180,3000),sb("Jack Daniels",220,3900),sb("Johnnie Walker Black",220,4250),sb("Chivas Regal 12",220,4250),["Glenfiddich 15 years",400],["The Balvenie 15 years",550],["Mixer (+50)",50]]},
+ {t:"Whisky",items:[sb("J&B",130,2200),sb("Johnnie Walker Red",130,2200),sb("Heaven Hill",130,2200),sb("Wild Turkey",180,3000),sb("Jim Beam",180,3000),sb("Jack Daniels",220,3900),sb("Johnnie Walker Black",220,4250),sb("Chivas Regal 12",220,4250),["Glenfiddich 15 years",400],["The Balvenie 15 years",550],["Sang Som",null,[["Single",100]],null],["Mixer (+50)",50]]},
  {t:"Aperitifs, liqueurs, cognac",items:[["Martini Dry / Bianco / Rosso",130,null,["Dry","Bianco","Rosso"]],["Pastis",120],["Ricard",140],["Campari (orange or soda)",220,null,["Orange","Soda water"]],["Porto Tio Pepe",130],["Amaretto",160],["Limoncello",160],["Green Pepermint",160],["Sambuca",160],["Malibu on the rocks",140],["Baileys",180],["Jagermeister",180],["Cointreau",180],["Absinthe 70%",350],["Camus VSOP",320]]},
  {t:"Other",items:[["Cigarettes Camel Blue",100],["Cigarettes Camel Yellow",100],["Shisha",800,null,["Apple","Strawberry","Mint","Grape"]]]}
 ]},
@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-55",LATE_MIN=15;
+const VER="2026-12-23-56",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
