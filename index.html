@@ -408,10 +408,14 @@ sc.secs=out})();
 /* "Shrimp / calamari / seafood" becomes three choices at the same price, one to be picked (like the breakfast drink) */
 MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=>v[0].includes(" / ")))return;
   it[2]=it[2].flatMap(v=>v[0].split(" / ").map(x=>x==="Shrimps"?"shrimp":x).map(x=>[x[0].toUpperCase()+x.slice(1),v[1]]));it[2].req=true})));
+/* burgers: side to choose, extra cheese / bacon ticked on the same screen (it[5] = names of the extra items) */
+const SIDE=grp("Served with",["Potato wedges","French fries"]);
+MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;s.t="Gourmet burgers";
+  s.items.forEach(it=>{if(it[0].startsWith("Extra "))return;const ck=it[3];it[2]=it[2]||null;it[3]=SIDE;it[4]=ck||null;it[5]=["Extra cheese","Extra bacon"]})}));
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-45",LATE_MIN=15;
+const VER="2026-12-23-46",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -438,7 +442,7 @@ const MY_W=[["Spicy sauce","အစပ်ဆော့စ်"],["spicy sauce","အ
 ["Salmon","ဆယ်လ်မွန်"],["salmon","ဆယ်လ်မွန်"],["Tuna","တူနာ"],["tuna","တူနာ"],["Unagi","ငါးရှဉ့်"],["unagi","ငါးရှဉ့်"],["Shrimp","ပုစွန်"],["shrimp","ပုစွန်"],["Crispy","ကြွပ်ရွ"],["Crab","ဂဏန်း"],["crab","ဂဏန်း"],["Octopus","ရေဘဝဲ"],["Sashimi","ဆာရှီမီ"],["Bowl","ပန်းကန်လုံး"],["maki","မာကီ"],["roll","ရိုး"],["Spicy","အစပ်"],["spicy","အစပ်"],["avocado","ထောပတ်သီး"],["Avocado","ထောပတ်သီး"],["cucumber","သခွားသီး"],["Cucumber","သခွားသီး"],["lettuce","ဆလပ်ရွက်"],["cheese","ဒိန်ခဲ"],["mayo","မရိုးနိစ်"],["mango","သရက်သီး"],["tobiko","ငါးဥ"],["tamago","ဂျပန်ကြက်ဥ"],["tomato","ခရမ်းချဉ်သီး"],["Tomato","ခရမ်းချဉ်သီး"],["pepper","ငရုတ်ပွ"],["sesame","နှမ်း"],["mackerel","ငါးကွန်းရှပ်"],["tartare","တာတာ"],["Tartare","တာတာ"],["capers","ကေပါ"],["carrot","မုန်လာဥနီ"],["peanuts","မြေပဲ"],["soya","ပဲငံပြာရည်"],["Edamame","ပဲစေ့စိမ်းပြုတ်"],["edamame","ပဲစေ့စိမ်းပြုတ်"],["seaweed","ရေညှိ"]];
 /* choices: sizes, proteins, spice, cooking, eggs, pasta */
 const MY_OPT={"Pork":"ဝက်","Seafood":"ပင်လယ်စာ","Duck":"ဘဲ","Beef":"အမဲ","Crab":"ဂဏန်း","Not spicy":"မစပ်","Medium":"အလယ်အလတ်","Spicy":"စပ်","Penne":"ပန်နေ","Spaghetti":"စပါဂတ်တီ","Tagliatelle":"တာလီယာတယ်လီ","Rare":"အနည်းငယ်ကျက်","Medium rare":"တစ်ဝက်မကျက်တကျက်","Medium well":"ကျက်ခါနီး","Well done":"အကျက်","Fried":"ကြော်","Scrambled":"ခေါက်ကြော်","Boiled":"ပြုတ်","Poached":"ရေနွေးဖောက်","Omelette":"အွမ်လက်",
-"Chicken / pork":"ကြက် / ဝက်","Chicken / pork / veggie":"ကြက် / ဝက် / အရွက်","Chicken / veggie":"ကြက် / အရွက်","Shrimps / seafood":"ပုစွန် / ပင်လယ်စာ","Shrimp / seafood":"ပုစွန် / ပင်လယ်စာ","Seafood / shrimp":"ပင်လယ်စာ / ပုစွန်","Seafood / shrimp / crab":"ပင်လယ်စာ / ပုစွန် / ဂဏန်း","Shrimp / calamari / seafood":"ပုစွန် / ပြည်ကြီးငါး / ပင်လယ်စာ","Duck / beef":"ဘဲ / အမဲ","Salmon":"ဆယ်လ်မွန်","Tuna":"တူနာ","Shrimp":"ပုစွန်","Calamari":"ပြည်ကြီးငါး","Cauliflower":"ပန်းဂေါ်ဖီ","Chicken":"ကြက်","Veggie":"အသီးအရွက်","Tofu":"တို့ဟူး","No extra":"အပိုမပါ","+ Smoked salmon":"+ ဆယ်လ်မွန်မီးခိုးတိုက်","+ Bacon":"+ ဘေကွန်"};
+"Chicken / pork":"ကြက် / ဝက်","Chicken / pork / veggie":"ကြက် / ဝက် / အရွက်","Chicken / veggie":"ကြက် / အရွက်","Shrimps / seafood":"ပုစွန် / ပင်လယ်စာ","Shrimp / seafood":"ပုစွန် / ပင်လယ်စာ","Seafood / shrimp":"ပင်လယ်စာ / ပုစွန်","Seafood / shrimp / crab":"ပင်လယ်စာ / ပုစွန် / ဂဏန်း","Shrimp / calamari / seafood":"ပုစွန် / ပြည်ကြီးငါး / ပင်လယ်စာ","Duck / beef":"ဘဲ / အမဲ","Salmon":"ဆယ်လ်မွန်","Tuna":"တူနာ","Shrimp":"ပုစွန်","Calamari":"ပြည်ကြီးငါး","Cauliflower":"ပန်းဂေါ်ဖီ","Chicken":"ကြက်","Veggie":"အသီးအရွက်","Tofu":"တို့ဟူး","No extra":"အပိုမပါ","+ Smoked salmon":"+ ဆယ်လ်မွန်မီးခိုးတိုက်","+ Bacon":"+ ဘေကွန်","Potato wedges":"အာလူးဖြတ်ကြော်","French fries":"အာလူးချောင်းကြော်","+ Extra cheese":"+ ဒိန်ခဲ အပို","+ Extra bacon":"+ ဘေကွန် အပို"};
 const kitchenMy=()=>state.station==="Kitchen"&&state.mode==="cashier";
 function myDish(label){
   let base="";for(const k in MY_DISH)if(k.length>base.length&&(label===k||label.startsWith(k+" (")||label.startsWith(k+" – ")))base=k;
@@ -446,7 +450,7 @@ function myDish(label){
   if(!base){const m=/^(#\d+[a-z]*) (.*?)( \([^()]*\))?( – .*)?$/.exec(label);if(!m)return null;
     let t=m[2];for(const [en,my] of MY_W)t=t.split(en).join(my);if(t===m[2])return null;
     name=m[1]+" "+t;rest=(m[3]||"")+(m[4]||"")}
-  const tr=x=>MY_OPT[x]||x;
+  const tr=x=>x.split(" · ").map(y=>MY_OPT[y]||y).join(" · ");
   const [v,...o]=rest.split(" – ");
   const vm=/^ \((.*)\)$/.exec(v);
   return name+(vm?" ("+tr(vm[1])+")":v)+o.map(x=>" – "+tr(x)).join("");
@@ -515,12 +519,15 @@ function pickItem(c,it){
   if(!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
   let vi=it[2]&&!it[2].req?0:-1;const groups=[it[3],it[4]].filter(Boolean),sel=groups.map(()=>-1);
   const gName=g=>g.title||(g.req?"Cooking":"Option");
+  // current price of each extra (follows the manager's price changes); several can be ticked
+  const extras=(it[5]||[]).map(n=>{for(const s of c.secs){const x=s.items.find(i=>i[0]===n);if(x)return{n,p:x[1]}}return null}).filter(x=>x),ticked=new Set();
   const sh=$("shItem");
   const draw=()=>{
     sh.textContent="";
     sh.append(el("h2",{text:it[0]}));
     if(it[2]){sh.append(el("h3",{text:"Choose"+(it[2].req?" (required)":"")}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
     groups.forEach((g,n)=>{sh.append(el("h3",{text:gName(g)+(g.req?" (required)":"")}));g.forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===sel[n]?" on":""),onclick:()=>{sel[n]=sel[n]===i?-1:i;draw()}},el("span",{class:"l",text:o}))))});
+    if(extras.length){sh.append(el("h3",{text:"Extras"}));extras.forEach(x=>sh.append(el("button",{class:"opt"+(ticked.has(x.n)?" on":""),onclick:()=>{ticked.has(x.n)?ticked.delete(x.n):ticked.add(x.n);draw()}},el("span",{class:"l",text:x.n}),el("span",{class:"p",text:"+"+fmt(x.p)}))))}
     sh.append(el("h3",{text:"Note for kitchen / bar"}));
     const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
     sh.append(el("button",{class:"big",text:"Add to order",onclick:()=>{
@@ -528,7 +535,8 @@ function pickItem(c,it){
       const miss=groups.find((g,n)=>g.req&&sel[n]<0);if(miss){alert2("Please choose: "+gName(miss)+".");return}
       const v=it[2]?it[2][vi]:null,picked=groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
       const d=groups.findIndex(g=>g.drink);
-      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",v?v[1]:it[1],picked.filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"");closeOv("ovItem")}}));
+      const add=extras.filter(x=>ticked.has(x.n)),base=v?v[1]:it[1];
+      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"");closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
   sh._note="";draw();openOv("ovItem");
