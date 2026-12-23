@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-54",LATE_MIN=15;
+const VER="2026-12-23-55",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -529,7 +529,7 @@ function mixersFor(c,it){
   return out.filter(m=>m.p!=null&&!soldSet.has(m.src||m.n));
 }
 function pickItem(c,it){
-  const mixers=mixersFor(c,it);let mix=-1;
+  const mixers=mixersFor(c,it);let mix=-1,serve="";
   if(!mixers.length&&!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
   let vi=it[2]&&!it[2].req?0:-1;const groups=[it[3],it[4]].filter(Boolean),sel=groups.map(()=>-1);
   const gName=g=>g.title||(g.req?"Cooking":"Option");
@@ -543,7 +543,8 @@ function pickItem(c,it){
     if(it[2]){sh.append(el("h3",{text:"Choose"+(it[2].req?" (required)":"")}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
     groups.forEach((g,n)=>{sh.append(el("h3",{text:gName(g)+(g.req?" (required)":"")}));g.forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===sel[n]?" on":""),onclick:()=>{sel[n]=sel[n]===i?-1:i;draw()}},el("span",{class:"l",text:o}))))});
     if(extras.length){sh.append(el("h3",{text:"Extras"}));extras.forEach(x=>sh.append(el("button",{class:"opt"+(ticked.has(x.n)?" on":""),onclick:()=>{ticked.has(x.n)?ticked.delete(x.n):ticked.add(x.n);draw()}},el("span",{class:"l",text:x.n}),el("span",{class:"p",text:"+"+fmt(x.p)}))))}
-    if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Mixer"}));const g=el("div",{class:"mixers",style:"display:grid;grid-template-columns:1fr 1fr;column-gap:8px"});mixers.forEach((m,i)=>g.append(el("button",{class:"opt"+(i===mix?" on":""),onclick:()=>{mix=mix===i?-1:i;const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:m.n}),el("span",{class:"p",text:"+"+fmt(m.p)}))));sh.append(g)}
+    if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Serve (without mixer)"}));["In a glass","Shot","On the rocks"].forEach(n=>sh.append(el("button",{class:"opt serve"+(serve===n?" on":""),onclick:()=>{serve=serve===n?"":n;if(serve)mix=-1;const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:n}))))}
+    if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Mixer"}));const g=el("div",{class:"mixers",style:"display:grid;grid-template-columns:1fr 1fr;column-gap:8px"});mixers.forEach((m,i)=>g.append(el("button",{class:"opt"+(i===mix?" on":""),onclick:()=>{mix=mix===i?-1:i;if(mix>=0)serve="";const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:m.n}),el("span",{class:"p",text:"+"+fmt(m.p)}))));sh.append(g)}
     sh.append(el("h3",{text:"Note for kitchen / bar"}));
     const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
     sh.append(el("h3",{text:"Quantity"}));
@@ -555,7 +556,7 @@ function pickItem(c,it){
       const v=it[2]?it[2][vi]:null,picked=groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
       const d=groups.findIndex(g=>g.drink);
       const add=extras.filter(x=>ticked.has(x.n)).concat(mix>=0&&!(it[2]&&vi===1)?[mixers[mix]]:[]),base=v?v[1]:it[1];
-      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"",qty);closeOv("ovItem")}}));
+      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(mix<0&&!(it[2]&&vi===1)&&serve?[serve]:[],add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"",qty);closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
   sh._note="";draw();openOv("ovItem");
