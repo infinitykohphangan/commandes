@@ -411,7 +411,7 @@ MENU.forEach(c=>c.secs.forEach(s=>s.items.forEach(it=>{if(!it[2]||!it[2].some(v=
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-44",LATE_MIN=15;
+const VER="2026-12-23-45",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -809,6 +809,14 @@ function loud(kind){
 }
 function bell(){loud("ready")}
 let lastRing=0;
+// "Served" shows up right where "I take it" was: keep it grey for 3 s so a double tap cannot validate it
+const carrySeen={};
+function servedBtn(g){
+  const k=g.o.id+":"+g.idx.join(".")+":"+g.pt,left=(carrySeen[k]=carrySeen[k]||Date.now())+3000-Date.now();
+  const b=el("button",{text:"Served ✔",onclick:()=>carryItems(g.o.id,g.idx,true)});
+  if(left>0){b.disabled=true;b.style.opacity=".35";setTimeout(()=>{b.disabled=false;b.style.opacity=""},left)}
+  return b;
+}
 function checkReady(){
   const box=$("ready");
   const snd=$("snd");snd.style.display=(!audioCtx||audioCtx.state!=="running")?"block":"none";
@@ -829,7 +837,7 @@ function checkReady(){
       const what=g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ");
       box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+g.o.data.table+" READY: "+what}),el("button",{text:"I take it",onclick:()=>carryItems(g.o.id,g.idx,false)})));
     }});
-  if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 Table "+g.o.data.table+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),el("button",{text:"Served ✔",onclick:()=>carryItems(g.o.id,g.idx,true)}))));
+  if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 Table "+g.o.data.table+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),servedBtn(g))));
   if(state.mode==="cashier")return;
   if(groups.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
 }
