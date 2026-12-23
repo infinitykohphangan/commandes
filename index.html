@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-46",LATE_MIN=15;
+const VER="2026-12-23-47",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -509,10 +509,11 @@ function renderMenu(){
   if(!n)list.append(el("div",{class:"empty",text:"Nothing found"}));
 }
 function removeOne(name){for(let i=state.cart.length-1;i>=0;i--){const l=state.cart[i];if(l.base===name){l.qty--;if(l.qty<=0)state.cart.splice(i,1);break}}updateCartBar();renderMenu()}
-function addLine(c,it,variant,price,opt,note,drink){
+function addLine(c,it,variant,price,opt,note,drink,qty){
+  qty=qty||1;
   const key=lineKey({n:it[0]},variant,opt);
   const ex=!note&&state.cart.find(l=>l.key===key&&!l.note);
-  if(ex)ex.qty++;else state.cart.push({key,base:it[0],name:it[0],variant:variant||"",opt:opt||"",price,qty:1,note:note||"",dest:c.dest,cat:c.kcat||c.id,drink:drink||""});
+  if(ex)ex.qty+=qty;else state.cart.push({key,base:it[0],name:it[0],variant:variant||"",opt:opt||"",price,qty,note:note||"",dest:c.dest,cat:c.kcat||c.id,drink:drink||""});
   updateCartBar();renderMenu();
 }
 function pickItem(c,it){
@@ -521,6 +522,7 @@ function pickItem(c,it){
   const gName=g=>g.title||(g.req?"Cooking":"Option");
   // current price of each extra (follows the manager's price changes); several can be ticked
   const extras=(it[5]||[]).map(n=>{for(const s of c.secs){const x=s.items.find(i=>i[0]===n);if(x)return{n,p:x[1]}}return null}).filter(x=>x),ticked=new Set();
+  let qty=1;
   const sh=$("shItem");
   const draw=()=>{
     sh.textContent="";
@@ -530,13 +532,16 @@ function pickItem(c,it){
     if(extras.length){sh.append(el("h3",{text:"Extras"}));extras.forEach(x=>sh.append(el("button",{class:"opt"+(ticked.has(x.n)?" on":""),onclick:()=>{ticked.has(x.n)?ticked.delete(x.n):ticked.add(x.n);draw()}},el("span",{class:"l",text:x.n}),el("span",{class:"p",text:"+"+fmt(x.p)}))))}
     sh.append(el("h3",{text:"Note for kitchen / bar"}));
     const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
-    sh.append(el("button",{class:"big",text:"Add to order",onclick:()=>{
+    sh.append(el("h3",{text:"Quantity"}));
+    const qb="min-width:72px;min-height:52px;font-size:26px;font-weight:700;border-radius:12px;border:1px solid #999;background:#fff;color:#1d1d1b";
+    sh.append(el("div",{class:"qsel",style:"display:flex;align-items:center;justify-content:center;gap:22px;margin:4px 0 12px"},el("button",{style:qb,text:"−",onclick:()=>{if(qty>1){qty--;draw()}}}),el("b",{style:"font-size:24px;min-width:34px;text-align:center",text:String(qty)}),el("button",{style:qb,text:"+",onclick:()=>{qty++;draw()}})));
+    sh.append(el("button",{class:"big",text:qty>1?"Add "+qty+" to order":"Add to order",onclick:()=>{
       if(it[2]&&vi<0){alert2("Please choose: "+it[2].map(v=>v[0]).join(", ")+".");return}
       const miss=groups.find((g,n)=>g.req&&sel[n]<0);if(miss){alert2("Please choose: "+gName(miss)+".");return}
       const v=it[2]?it[2][vi]:null,picked=groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
       const d=groups.findIndex(g=>g.drink);
       const add=extras.filter(x=>ticked.has(x.n)),base=v?v[1]:it[1];
-      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"");closeOv("ovItem")}}));
+      addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"",qty);closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
   sh._note="";draw();openOv("ovItem");
