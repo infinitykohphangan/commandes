@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-53",LATE_MIN=15;
+const VER="2026-12-23-54",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -516,8 +516,21 @@ function addLine(c,it,variant,price,opt,note,drink,qty){
   if(ex)ex.qty+=qty;else state.cart.push({key,base:it[0],name:it[0],variant:variant||"",opt:opt||"",price,qty,note:note||"",dest:c.dest,cat:c.kcat||c.id,drink:drink||""});
   updateCartBar();renderMenu();
 }
+// soft drinks a spirit can be mixed with, at their current menu price
+const SPIRITS=["Rum","Vodka","Gin","Tequila","Whisky"];
+function mixersFor(c,it){
+  if(c.id!=="drinks"||it[0].startsWith("Mixer")||it[0].includes("6L"))return[];
+  const sec=c.secs.find(s=>s.items.includes(it));if(!sec||!SPIRITS.includes(sec.t))return[];
+  const out=[];
+  c.secs.forEach(s=>{
+    if(s.t==="Water & soda")s.items.forEach(x=>{if(!["Mineral water","Evian","Perrier","San Pellegrino 50cl"].includes(x[0]))out.push({n:x[0],p:x[1]})});
+    if(s.t.startsWith("Juices"))s.items.forEach(x=>{if(x[0]==="Fruit juice")(x[3]||[]).forEach(f=>out.push({n:f+" juice",p:x[1],src:x[0]}))});
+  });
+  return out.filter(m=>m.p!=null&&!soldSet.has(m.src||m.n));
+}
 function pickItem(c,it){
-  if(!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
+  const mixers=mixersFor(c,it);let mix=-1;
+  if(!mixers.length&&!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
   let vi=it[2]&&!it[2].req?0:-1;const groups=[it[3],it[4]].filter(Boolean),sel=groups.map(()=>-1);
   const gName=g=>g.title||(g.req?"Cooking":"Option");
   // current price of each extra (follows the manager's price changes); several can be ticked
@@ -530,6 +543,7 @@ function pickItem(c,it){
     if(it[2]){sh.append(el("h3",{text:"Choose"+(it[2].req?" (required)":"")}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
     groups.forEach((g,n)=>{sh.append(el("h3",{text:gName(g)+(g.req?" (required)":"")}));g.forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===sel[n]?" on":""),onclick:()=>{sel[n]=sel[n]===i?-1:i;draw()}},el("span",{class:"l",text:o}))))});
     if(extras.length){sh.append(el("h3",{text:"Extras"}));extras.forEach(x=>sh.append(el("button",{class:"opt"+(ticked.has(x.n)?" on":""),onclick:()=>{ticked.has(x.n)?ticked.delete(x.n):ticked.add(x.n);draw()}},el("span",{class:"l",text:x.n}),el("span",{class:"p",text:"+"+fmt(x.p)}))))}
+    if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Mixer"}));const g=el("div",{class:"mixers",style:"display:grid;grid-template-columns:1fr 1fr;column-gap:8px"});mixers.forEach((m,i)=>g.append(el("button",{class:"opt"+(i===mix?" on":""),onclick:()=>{mix=mix===i?-1:i;const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:m.n}),el("span",{class:"p",text:"+"+fmt(m.p)}))));sh.append(g)}
     sh.append(el("h3",{text:"Note for kitchen / bar"}));
     const ni=el("input",{class:"ni",placeholder:"e.g. no onion, extra ice",id:"itemNote"});ni.value=sh._note||"";ni.addEventListener("input",()=>{sh._note=ni.value});sh.append(ni);
     sh.append(el("h3",{text:"Quantity"}));
@@ -540,7 +554,7 @@ function pickItem(c,it){
       const miss=groups.find((g,n)=>g.req&&sel[n]<0);if(miss){alert2("Please choose: "+gName(miss)+".");return}
       const v=it[2]?it[2][vi]:null,picked=groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
       const d=groups.findIndex(g=>g.drink);
-      const add=extras.filter(x=>ticked.has(x.n)),base=v?v[1]:it[1];
+      const add=extras.filter(x=>ticked.has(x.n)).concat(mix>=0&&!(it[2]&&vi===1)?[mixers[mix]]:[]),base=v?v[1]:it[1];
       addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"",qty);closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
