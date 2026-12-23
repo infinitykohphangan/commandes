@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-50",LATE_MIN=15;
+const VER="2026-12-23-51",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -686,7 +686,7 @@ const entered=o=>!!o.data.enteredAt;
 const allVoid=o=>{const l=Array.isArray(o.data.items)?o.data.items:[];return l.length>0&&l.every(i=>i.qty===0||iState(o,i)==="void")};
 const toEnter=o=>!entered(o)&&!allVoid(o);
 // cashier staff: ring until entered. Kitchen / bar: ring until taken. Boss: only once (in pull)
-const cashWaiting=()=>role()==="cashier"&&openBills().some(b=>b.server_id!==state.me.id)||role()==="cashier"&&orders.some(o=>today(o)&&toEnter(o)&&o.data.serverId!==state.me.id);
+const cashWaiting=()=>role()==="cashier"&&orders.length&&pendingMoves().some(g=>!g.by)||role()==="cashier"&&openBills().some(b=>b.server_id!==state.me.id)||role()==="cashier"&&orders.some(o=>today(o)&&toEnter(o)&&o.data.serverId!==state.me.id);
 const waiting=()=>!!state.me&&!state.me.is_admin&&(cashWaiting()||stnWaiting());
 const stnWaiting=()=>state.mode==="cashier"&&state.station!=="all"&&orders.some(o=>(Array.isArray(o.data.items)?o.data.items:[]).some(i=>i.dest===state.station&&!i.tk&&iState(o,i)==="new"));
 setInterval(()=>{if(state.me&&Date.now()-lastBeep>2500&&waiting())beep()},1000);
@@ -810,7 +810,7 @@ function renderCashier(){
   $("cStatus").textContent=n?n+" new order"+(n>1?"s":"")+" to enter":"All clear";
 }
 setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
-const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total,newClient:!!r.new_client,movedFrom:r.moved_from||"",movedAt:r.moved_at?new Date(r.moved_at).getTime():0}});
+const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total,newClient:!!r.new_client,movedFrom:r.moved_from||"",movedAt:r.moved_at?new Date(r.moved_at).getTime():0,movePending:r.move_ack===false,movedBy:r.moved_by||""}});
 const tName=d=>d.table+(d.movedFrom?" (ex-"+d.movedFrom+")":"");
 // when an order arrived at its current table (a bill paid there before that does not concern it)
 const arrived=o=>o.data.movedAt||o.data.createdAt;
@@ -878,9 +878,10 @@ async function pull(){
     if(gone.length){const msg=gone.join(" · ");
       if(role()==="cashier"){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("cancel")}
       else if(state.mode==="cashier"){alert2(msg);if(state.station!=="all")loud("new")}}}
-  if(!firstSnap&&role()==="cashier"){const moved=[...new Set(next.filter(o=>orders.some(x=>x.id===o.id&&x.data.table!==o.data.table)).map(o=>"🔀 Table "+o.data.movedFrom+" moved to "+o.data.table)
-      .concat(next.filter(o=>o.data.movedAt&&!orders.some(x=>x.id===o.id)).map(o=>"🔀 Some guests of table "+o.data.movedFrom+" moved to "+o.data.table)))];
-    if(moved.length){const msg=moved.join(" · ");banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("new")}}
+  if(!firstSnap){const stn=state.mode==="cashier"&&state.station!=="all",cash=role()==="cashier"&&!stn;
+    const now=next.filter(o=>o.data.movedAt&&!orders.some(x=>x.id===o.id&&x.data.movedAt===o.data.movedAt)&&o.data.movedBy!==state.me.id
+      &&(cash||stn&&(o.data.items||[]).some(i=>i.qty!==0&&i.dest===state.station&&(iState(o,i)==="new"||iState(o,i)==="ready"))));
+    if(now.length){const msg=[...new Set(now.map(o=>"🔀 "+(kitchenMy()?"စားပွဲပြောင်း ":"")+"Table "+o.data.movedFrom+" → "+o.data.table))].join(" · ");banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("new")}}
   next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>prevSt.set(o.id+":"+ix,it.st||"x")));
   loadExtras();
   if(!firstSnap){let nw=false;const cash=role()==="cashier";next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&!o.data.movedAt){
@@ -1355,9 +1356,18 @@ async function askBill(t,btn){
   }catch(e){btn.disabled=false;alert2("Could not send – check the Wi-Fi and try again")}
 }
 async function billDone(id){try{const {error}=await SUPA.from("bill_requests").update({done_at:new Date().toISOString(),done_by:state.me.name}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
+function pendingMoves(){
+  const m={};orders.filter(o=>o.data.movePending&&today(o)).forEach(o=>{const k=o.data.movedFrom+"→"+o.data.table,g=m[k]=m[k]||{from:o.data.movedFrom,to:o.data.table,ids:[],what:{},by:true,at:o.data.movedAt};
+    g.ids.push(o.id);if(o.data.movedBy!==state.me.id)g.by=false;
+    (Array.isArray(o.data.items)?o.data.items:[]).forEach(i=>{if(i.qty!==0&&iState(o,i)!=="void")g.what[i.name]=(g.what[i.name]||0)+i.qty})});
+  return Object.values(m);
+}
+async function ackMove(ids,btn){btn.disabled=true;try{const {error}=await SUPA.rpc("ack_move",{p_ids:ids});if(error)throw error;await pull()}catch(e){btn.disabled=false;alert2("Update failed. Try again.")}}
 function renderBills(){
   const box=$("billBox");box.textContent="";
   if(role()!=="cashier")return;
+  pendingMoves().forEach(g=>{const btn=el("button",{text:"Entered in the shop ✔",onclick:()=>ackMove(g.ids,btn)});
+    box.append(el("div",{class:"bill",style:"background:#b45309"},el("span",{text:"🔀 TABLE "+g.from+" → "+g.to},el("small",{style:"font-size:18px",text:Object.entries(g.what).map(([n,q])=>q+"× "+n).join(", ")}),el("small",{text:ago(g.at)})),btn))});
   openBills().forEach(b=>{const part=isPart(b),list=part?[]:billTab(b),paid=paidSum(list);
     const info=(b.server_name||"")+" · "+ago(new Date(b.created_at).getTime())+(part?" · "+fmt(partSum(b)):list.length?" · "+fmt(due(list))+(paid?" left ("+fmt(paid)+" already paid)":""):"");
     box.append(el("div",{class:"bill"},el("span",{text:(part?"➗ PARTIAL BILL – Table ":"🧾 BILL – Table ")+b.table_no},part?el("small",{style:"font-size:18px",text:partText(b)}):null,el("small",{text:info})),el("button",{text:"Bill done ✔",onclick:()=>billDone(b.id)})))});
