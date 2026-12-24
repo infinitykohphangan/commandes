@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-23-56",LATE_MIN=15;
+const VER="2026-12-24-57",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -704,7 +704,7 @@ const toEnter=o=>!entered(o)&&!allVoid(o);
 const cashWaiting=()=>role()==="cashier"&&orders.length&&pendingMoves().some(g=>!g.by)||role()==="cashier"&&openBills().some(b=>b.server_id!==state.me.id)||role()==="cashier"&&orders.some(o=>today(o)&&toEnter(o)&&o.data.serverId!==state.me.id);
 const waiting=()=>!!state.me&&!state.me.is_admin&&(cashWaiting()||stnWaiting());
 const stnWaiting=()=>state.mode==="cashier"&&state.station!=="all"&&orders.some(o=>(Array.isArray(o.data.items)?o.data.items:[]).some(i=>i.dest===state.station&&!i.tk&&iState(o,i)==="new"));
-setInterval(()=>{if(state.me&&Date.now()-lastBeep>2500&&waiting())beep()},1000);
+setInterval(()=>{if(state.me&&Date.now()-lastBeep>3200&&waiting())beep()},1000);
 $("btnSound").addEventListener("click",()=>{soundOn=!soundOn;ensureAudio();if(soundOn)beep();$("btnSound").classList.toggle("on",soundOn);$("btnSound").textContent=soundOn?"🔔 Sound on":"🔔 Sound off"});$("btnSound").classList.add("on");$("btnSound").textContent="🔔 Sound on"
 function ago(t){const m=Math.max(0,Math.round((Date.now()-t)/60000));return m<1?"just now":m<60?m+" min ago":Math.floor(m/60)+" h "+(m%60)+" min ago"}
 const iState=(o,it)=>it.st||(o.data.status==="served"?"picked":o.data.status==="ready"?"ready":"new");
@@ -835,12 +835,16 @@ addEventListener("pointerdown",()=>{ensureAudio();setTimeout(checkReady,50)});
 const autoSound=()=>{ensureAudio();if(audioCtx)audioCtx.onstatechange=()=>{$("snd").style.display=audioCtx.state==="running"?"none":"block"}};
 autoSound();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")autoSound()});
 function tone(f,t,d,type){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),c=audioCtx.createDynamicsCompressor();o.type=type||"square";o.frequency.value=f;const T=audioCtx.currentTime+t;g.gain.setValueAtTime(1,T);g.gain.setValueAtTime(1,T+d*.8);g.gain.linearRampToValueAtTime(0,T+d);o.connect(g);g.connect(c);c.connect(audioCtx.destination);o.start(T);o.stop(T+d+.02)}
+// Christmas sounds (Jingle Bells): [frequency, length in beats]
+const E=1319,G=1568,C=1047,D=1175;
+const JINGLE=[[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,3]];
+function song(notes,beat){let t=0;for(const [f,n] of notes){tone(f,t,n*beat*.85);t+=n*beat}}
 function loud(kind){
   if(!audioCtx)return;
   try{
     if(kind==="cancel"){for(let i=0;i<4;i++){tone(520,i*.5,.22);tone(330,i*.5+.24,.24)}}
-    else if(kind==="ready"){for(let i=0;i<4;i++){tone(1318,i*.5,.2);tone(1760,i*.5+.22,.2)}}
-    else{for(let i=0;i<3;i++){tone(880,i*.45,.22);tone(660,i*.45+.2,.22)}}
+    else if(kind==="ready"){song(JINGLE.slice(0,6),.14)}
+    else{song(JINGLE,.16)}
   }catch(e){}
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
 }
