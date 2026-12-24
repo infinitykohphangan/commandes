@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-24-58",LATE_MIN=15;
+const VER="2026-12-24-59",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1371,8 +1371,24 @@ function drawTable(sh){
   if(!paidTab)sh.append(ask);
   if(list.length&&!asked&&splitRows(list).length)sh.append(el("button",{class:"ghost",text:"➗ Partial bill (some guests leave)",onclick:()=>{split={t:tKey(viewTable),sel:{}};drawOrders()}}));
   if(list.length)sh.append(el("button",{class:"ghost",text:"🔀 Move table",onclick:()=>openMove(viewTable)}));
+  if(cancellable(list).length)sh.append(cancelTableBtn(viewTable));
   sh.append(el("button",{class:"ghost",text:"Close",onclick:()=>closeOv("ovOrders")}));
 }
+// lines that can still be cancelled: same rule as the line by line button (not picked up, not paid)
+const cancellable=list=>list.map(o=>({id:o.id,idxs:(Array.isArray(o.data.items)?o.data.items:[]).map((it,ix)=>{const st=iState(o,it);return it.qty!==0&&(st==="new"||st==="ready")&&!paidQty(o.id,ix)?ix:-1}).filter(ix=>ix>=0)})).filter(x=>x.idxs.length);
+function cancelTableBtn(t){
+  const k="all:"+tKey(t),sure=sureKey===k;
+  const b=el("button",{class:"ghost",style:sure?"background:var(--bad);color:#fff;font-weight:800":"color:var(--bad);border-color:var(--bad);font-weight:800",text:sure?"Sure? Tap again to cancel everything":"✖ Cancel whole table",onclick:async()=>{
+    if(sureKey!==k){sureKey=k;drawOrders();setTimeout(()=>{if(sureKey===k){sureKey="";if($("ovOrders").classList.contains("show"))drawOrders()}},4000);return}
+    // ignore a double tap: the second tap only counts after half a second
+    if(Date.now()-armed<500)return;
+    sureKey="";b.disabled=true;await pull();
+    for(const x of cancellable(tableOrders(t)))await setItems(x.id,x.idxs,"void");
+    drawOrders()}});
+  if(!sure)b.addEventListener("click",()=>{armed=Date.now()});
+  return b;
+}
+let armed=0;
 async function askBill(t,btn){
   btn.disabled=true;
   try{
