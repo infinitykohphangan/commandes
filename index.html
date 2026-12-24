@@ -50,6 +50,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 #ready .cy button{border:0;background:#fff;color:#1d4ed8;border-radius:10px;padding:10px 14px;font-weight:800;font-size:16px}
 #ready .rd{display:flex;align-items:center;gap:10px;background:#16a34a;color:#fff;padding:14px;font-size:18px;font-weight:800;animation:flash 1s infinite alternate}
 #ready .rd span{flex:1}
+#ready.till{max-height:22vh}#ready.till .rd,#ready.till .cy{padding:6px 14px;font-size:14px;font-weight:700;animation:none}#ready.till span{flex:1}
 #ready .rd button{border:0;background:#fff;color:#166534;border-radius:10px;padding:10px 14px;font-weight:800;font-size:16px}
 @keyframes flash{to{background:#15803d}}
 #shift,#shEnd{position:fixed;inset:0;z-index:90;background:var(--bg);display:none;overflow:auto;padding:calc(24px + env(safe-area-inset-top)) 18px 24px}
@@ -415,7 +416,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-24-59",LATE_MIN=15;
+const VER="2026-12-24-60",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -877,7 +878,9 @@ function checkReady(){
   const carry=[];orders.forEach(o=>{const by={};(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(iState(o,it)==="picked"&&it.pt&&!it.sv&&Date.now()-it.pt<CARRY_MS){const g=by[it.by]=by[it.by]||{o,who:it.by||"?",idx:[],what:[],pt:it.pt};g.idx.push(ix);g.what.push(it.qty+"× "+it.name);g.pt=Math.min(g.pt,it.pt)}});carry.push(...Object.values(by))});
   carry.sort((a,b)=>a.pt-b.pt);
   const mins=g=>Math.max(0,Math.floor((Date.now()-g.pt)/60000));
-  const key=(state.mode==="cashier"?"c":"w")+groups.map(g=>g.o.id+":"+g.idx.join(".")).join(",")+"|"+carry.map(g=>g.o.id+":"+g.idx.join(".")+":"+g.who+":"+mins(g)).join(",");
+  const till=state.mode==="cashier"&&state.station==="all"; // cashier screen: look only, no button, no sound
+  box.classList.toggle("till",till);
+  const key=(state.mode==="cashier"?"c"+state.station:"w")+groups.map(g=>g.o.id+":"+g.idx.join(".")).join(",")+"|"+carry.map(g=>g.o.id+":"+g.idx.join(".")+":"+g.who+":"+mins(g)).join(",");
   const redraw=box.dataset.k!==key;
   if(redraw){box.textContent="";box.dataset.k=key}
   let fresh=false;
@@ -888,6 +891,10 @@ function checkReady(){
       box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+tName(g.o.data)+" READY: "+what}),el("button",{text:"I take it",onclick:()=>carryItems(g.o.id,g.idx,false)})));
     }});
   if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 Table "+tName(g.o.data)+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),servedBtn(g))));
+  if(redraw&&till){
+    groups.forEach(g=>box.append(el("div",{class:"rd"},el("span",{text:"🟢 Table "+tName(g.o.data)+" READY, not taken: "+g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ")}))));
+    carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{text:"🔵 Table "+tName(g.o.data)+" on the way with "+g.who+": "+g.what.join(", ")}))));
+  }
   if(state.mode==="cashier")return;
   if(groups.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
 }
