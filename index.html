@@ -416,7 +416,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-24-60",LATE_MIN=15;
+const VER="2026-12-24-61",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -1124,7 +1124,16 @@ async function sales(){
   L.append(el("h2",{class:"sub",text:"Kitchen / Bar"}));
   Object.keys(stn).sort().forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:k}),el("span",{text:stn[k].q+" items"}),el("b",{text:baht(stn[k].t)}))));
   L.append(el("h2",{class:"sub",text:"By waiter"}));
-  Object.keys(wtr).sort((a,b)=>wtr[b].t-wtr[a].t).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:k}),el("span",{text:wtr[k].n+" orders"}),el("b",{text:baht(wtr[k].t)}))));
+  Object.keys(wtr).sort((a,b)=>wtr[b].t-wtr[a].t).forEach(k=>{
+    // tap a waiter's name to see everything he or she sent that day
+    const det=el("div",{style:"display:none;margin:-4px 0 12px"}),arrow=el("span",{text:"▸"});
+    ords.filter(o=>String(o.server_name)===k).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach(o=>{
+      const its=(Array.isArray(o.items)?o.items:[]).filter(i=>i.qty!==0),sum=its.reduce((a,i)=>a+(i.st==="void"||i.price==null?0:i.price*i.qty),0);
+      det.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:baht(sum)})));
+      its.forEach(i=>det.append(el("div",{style:"padding:3px 0 3px 86px;font-size:15px"+(i.st==="void"?";text-decoration:line-through;opacity:.6":""),text:(Number(i.qty)||1)+"× "+i.name+(i.note?" ("+i.note+")":"")})));
+    });
+    L.append(el("div",{class:"tot",style:"cursor:pointer",onclick:()=>{const open=det.style.display==="none";det.style.display=open?"block":"none";arrow.textContent=open?"▾":"▸"}},arrow,el("b",{text:k}),el("span",{text:wtr[k].n+" orders"}),el("b",{text:baht(wtr[k].t)})),det);
+  });
   L.append(el("h2",{class:"sub",text:"By item"}));
   Object.keys(itm).sort((a,b)=>itm[b].t-itm[a].t||itm[b].q-itm[a].q).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:itm[k].q+"× "+k}),el("span",{text:itm[k].d||""}),el("b",{text:itm[k].t?baht(itm[k].t):"—"}))));
   L.append(el("h2",{class:"sub",text:"All orders"}));
