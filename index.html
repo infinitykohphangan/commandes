@@ -352,7 +352,7 @@ const MENU=[
 {id:"drinks",name:"Drinks",dest:"Bar",secs:[
  {t:"Water & soda",items:[["Mineral water",40],["Soda water",40],["Evian",100],["Perrier",120],["San Pellegrino 50cl",180],["Coke",50],["Diet Coke",50],["Coke Zero",50],["Sprite",50],["Fanta",50],["Ice tea peach",50],["Ice tea lemon",50],["Thai Red Bull",50],["Schweppes tonic",50],["Schweppes manao",50],["Ginger ale",50],["European Red Bull",140]]},
  {t:"Coffee & tea",items:[hi("Espresso",80),hi("Americano",80),["Iced coffee",100],hi("Macchiato freddo / caldo",120),hi("Cappuccino",140),hi("Latte macchiato",140),hi("Lemon Lipton tea",80),hi("Moroccan tea with fresh mint",140)]},
- {t:"Juices, shakes, lemonade",items:[["Fruit juice",100,null,["Orange","Pineapple","Apple","Strawberry","Cranberry","Mango","Tomato"]],["Fresh fruit juice",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry"]],["Fresh fruit shake",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Milk shake / yogurt shake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Fresh coconut",100],["Homemade lemonade",120,null,["Pineapple with basil","Ginger with orange","Berry mix"]]]},
+ {t:"Juices, shakes, lemonade",items:[["Fruit juice",100,null,["Orange","Pineapple","Apple","Strawberry","Cranberry","Mango","Tomato"]],["Fresh fruit juice",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry"]],["Fresh fruit shake",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Milkshake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Yogurt Shake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Fresh coconut",100],["Homemade lemonade",120,null,["Pineapple with basil","Ginger with orange","Berry mix"]]]},
  {t:"Signature cocktails",items:[["Infinity Sunset",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Red Square",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Trip to Mexico",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Happiness Life",null,[["Non-alcoholic",140],["+ Rum Bacardi",280]]],["Green Power",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Summer Snow",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Coco Loco (in a coconut)",290]]},
  {t:"Classic cocktails",items:[["Espresso Martini",250],["Spritz Aperol",290],["Russian Spring Punch",290],["Black Russian",250],["White Russian",250],["Orgasm",250],["Irish Coffee",250,null,["Hot","Cold"]],["Azteque",250],["Mojito",250,null,FL],["Pina Colada",250],["Hurricane",250],["Zombie",250],["Daiquiri",250,null,SF],["Mai Tai",250],["Sex on the Beach",250],["Caipirinha",250,null,FL],["Caipiroska",250,null,FL],["Cosmopolitan",250],["Bloody Mary",250],["Whisky Sour",250],["Margarita",250,null,SF],["Tequila Sunrise",250],["Singapore Sling",250],["Bramble",250],["Long Island",290,null,["Coke","Ice tea peach"]],["Sangria red wine",300],["Sangria white wine",300]]},
  {t:"Shooters",items:[["B-52 (fire)",160],["B-55 (fire)",160],["Clouds (fire)",160],["Green Shake (fire)",160],["Quarto Porte",150],["Hot Shot",150],["Tiramisu shooter",150],["Apachi",150],["Red Dog",150],["Green Mexican",150],["Russo-Japanese War",150],["Bruce Lee",150],["Set for friends (4 shooters)",400,null,["Infinity set","Liquid Cocaine set","Kamikadze set","Night Beauty set"]]]},
@@ -415,7 +415,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-24-57",LATE_MIN=15;
+const VER="2026-12-24-58",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -528,11 +528,15 @@ function mixersFor(c,it){
   });
   return out.filter(m=>m.p!=null&&!soldSet.has(m.src||m.n));
 }
+// drinks where several fruits can be mixed: 2 are included in the price, +20 for each one after that
+const MIX=new Set(["Fresh fruit juice","Fresh fruit shake","Milkshake","Yogurt Shake"]),MIX_FREE=2,MIX_EXTRA=20;
+const mixFee=n=>Math.max(0,n-MIX_FREE)*MIX_EXTRA;
 function pickItem(c,it){
+  const multi=MIX.has(it[0]),fruits=new Set();
   const mixers=mixersFor(c,it);let mix=-1,serve="";
   if(!mixers.length&&!it[2]&&!it[3]){addLine(c,it,"",it[1],"","");return}
   let vi=it[2]&&!it[2].req?0:-1;const groups=[it[3],it[4]].filter(Boolean),sel=groups.map(()=>-1);
-  const gName=g=>g.title||(g.req?"Cooking":"Option");
+  const gName=g=>multi?"Fruits":g.title||(g.req?"Cooking":"Option");
   // current price of each extra (follows the manager's price changes); several can be ticked
   const extras=(it[5]||[]).map(n=>{for(const s of c.secs){const x=s.items.find(i=>i[0]===n);if(x)return{n,p:x[1]}}return null}).filter(x=>x),ticked=new Set();
   let qty=1;
@@ -541,7 +545,11 @@ function pickItem(c,it){
     sh.textContent="";
     sh.append(el("h2",{text:it[0]}));
     if(it[2]){sh.append(el("h3",{text:"Choose"+(it[2].req?" (required)":"")}));it[2].forEach((v,i)=>sh.append(el("button",{class:"opt"+(i===vi?" on":""),onclick:()=>{vi=i;draw()}},el("span",{class:"l",text:v[0]}),el("span",{class:"p",text:fmt(v[1])}))))}
-    groups.forEach((g,n)=>{sh.append(el("h3",{text:gName(g)+(g.req?" (required)":"")}));g.forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===sel[n]?" on":""),onclick:()=>{sel[n]=sel[n]===i?-1:i;draw()}},el("span",{class:"l",text:o}))))});
+    if(multi){const fee=mixFee(fruits.size);
+      sh.append(el("h3",{text:"Fruits (2 included, +"+MIX_EXTRA+" per extra fruit)"}));
+      it[3].forEach(f=>sh.append(el("button",{class:"opt"+(fruits.has(f)?" on":""),onclick:()=>{fruits.has(f)?fruits.delete(f):fruits.add(f);const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:f}))));
+      if(it[1]!=null)sh.append(el("h3",{text:"Price: "+fmt(it[1]+fee)}))}
+    else groups.forEach((g,n)=>{sh.append(el("h3",{text:gName(g)+(g.req?" (required)":"")}));g.forEach((o,i)=>sh.append(el("button",{class:"opt"+(i===sel[n]?" on":""),onclick:()=>{sel[n]=sel[n]===i?-1:i;draw()}},el("span",{class:"l",text:o}))))});
     if(extras.length){sh.append(el("h3",{text:"Extras"}));extras.forEach(x=>sh.append(el("button",{class:"opt"+(ticked.has(x.n)?" on":""),onclick:()=>{ticked.has(x.n)?ticked.delete(x.n):ticked.add(x.n);draw()}},el("span",{class:"l",text:x.n}),el("span",{class:"p",text:"+"+fmt(x.p)}))))}
     if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Serve (without mixer)"}));["In a glass","Shot","On the rocks"].forEach(n=>sh.append(el("button",{class:"opt serve"+(serve===n?" on":""),onclick:()=>{serve=serve===n?"":n;if(serve)mix=-1;const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:n}))))}
     if(mixers.length&&!(it[2]&&vi===1)){sh.append(el("h3",{text:"Mixer"}));const g=el("div",{class:"mixers",style:"display:grid;grid-template-columns:1fr 1fr;column-gap:8px"});mixers.forEach((m,i)=>g.append(el("button",{class:"opt"+(i===mix?" on":""),onclick:()=>{mix=mix===i?-1:i;if(mix>=0)serve="";const y=sh.scrollTop;draw();sh.scrollTop=y}},el("span",{class:"l",text:m.n}),el("span",{class:"p",text:"+"+fmt(m.p)}))));sh.append(g)}
@@ -552,10 +560,11 @@ function pickItem(c,it){
     sh.append(el("div",{class:"qsel",style:"display:flex;align-items:center;justify-content:center;gap:22px;margin:4px 0 12px"},el("button",{style:qb,text:"−",onclick:()=>{if(qty>1){qty--;draw()}}}),el("b",{style:"font-size:24px;min-width:34px;text-align:center",text:String(qty)}),el("button",{style:qb,text:"+",onclick:()=>{qty++;draw()}})));
     sh.append(el("button",{class:"big",text:qty>1?"Add "+qty+" to order":"Add to order",onclick:()=>{
       if(it[2]&&vi<0){alert2("Please choose: "+it[2].map(v=>v[0]).join(", ")+".");return}
+      if(multi&&!fruits.size){alert2("Please choose a fruit.");return}
       const miss=groups.find((g,n)=>g.req&&sel[n]<0);if(miss){alert2("Please choose: "+gName(miss)+".");return}
-      const v=it[2]?it[2][vi]:null,picked=groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
+      const v=it[2]?it[2][vi]:null,picked=multi?[[...fruits].join(" + ")]:groups.map((g,n)=>sel[n]>=0?g[sel[n]]:"");
       const d=groups.findIndex(g=>g.drink);
-      const add=extras.filter(x=>ticked.has(x.n)).concat(mix>=0&&!(it[2]&&vi===1)?[mixers[mix]]:[]),base=v?v[1]:it[1];
+      const add=extras.filter(x=>ticked.has(x.n)).concat(mix>=0&&!(it[2]&&vi===1)?[mixers[mix]]:[]),base=v?v[1]:it[1]==null?null:it[1]+(multi?mixFee(fruits.size):0);
       addLine(c,it,v&&v[0]!=="No extra"?v[0]:"",base==null?null:base+add.reduce((t,x)=>t+(x.p||0),0),picked.concat(mix<0&&!(it[2]&&vi===1)&&serve?[serve]:[],add.map(x=>"+ "+x.n)).filter(Boolean).join(" · "),(sh._note||"").trim(),d>=0?picked[d]:"",qty);closeOv("ovItem")}}));
     sh.append(el("button",{class:"ghost",text:"Cancel",onclick:()=>closeOv("ovItem")}));
   };
