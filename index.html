@@ -642,7 +642,7 @@ async function sendOrder(sh,choice){
     catch(e){if(e&&e.code&&e.code!=="23505")throw e;if(!(e&&e.code==="23505")){const q=getQ();q.push(row);setQ(q);queued=true}}
     state.cart=[];sh._onote="";closeOv("ovCart");updateCartBar();renderMenu();
     $("inTable").value="";store.set("inf_table","");$("inTable").setAttribute("inputmode","numeric");$("inTable").nextSibling.textContent="ABC";
-    const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓"+(direct?" · "+table:"");s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
+    const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓";s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
     qBanner();
   }catch(e){alert2("Could not send ("+(e&&(e.message||e.code)||"error")+"). Try again.")}
   state.sending=false;
@@ -839,10 +839,10 @@ function renderCashier(){
 }
 setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
 const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total,newClient:!!r.new_client,movedFrom:r.moved_from||"",movedAt:r.moved_at?new Date(r.moved_at).getTime():0,movePending:r.move_ack===false,movedBy:r.moved_by||""}});
-const tName=d=>d.table+(d.movedFrom?" (ex-"+d.movedFrom+")":"");
-// direct orders (no table): stored as "Direct 1", "Direct 2"… – shown as "Direct table" on every screen
+const tName=d=>d.table+(d.movedFrom?" (ex-"+d.movedFrom.replace(/^direct( \d+)?/i,"Direct table")+")":"");
+// direct orders (no table): stored as "Direct 1", "Direct 2"… to keep one bill each; the number is never shown
 const isDirect=t=>/^direct\b/i.test(String(t||""));
-const tbl=v=>isDirect(v)?String(v).replace(/^direct/i,"Direct table"):"Table "+v;
+const tbl=v=>isDirect(v)?String(v).replace(/^direct( \d+)?/i,"Direct table"):"Table "+v;
 async function nextDirect(){
   let names=orders.filter(o=>o.data.createdAt>=dayStart()).map(o=>o.data.table).concat(getQ().map(r=>r.table_no));
   try{const r=await Promise.race([SUPA.from("food_orders").select("table_no").ilike("table_no","direct%").gte("created_at",new Date(dayStart()).toISOString()),new Promise(res=>setTimeout(()=>res({}),2500))]);
