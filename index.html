@@ -423,7 +423,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-28-76",LATE_MIN=15;
+const VER="2026-12-28-77",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
@@ -551,7 +551,7 @@ function mixersFor(c,it){
   const out=[];
   c.secs.forEach(s=>{
     if(s.t==="Water & soda")s.items.forEach(x=>{if(!["Mineral water","Big Bottle Water","Evian","Perrier","San Pellegrino 50cl"].includes(x[0]))out.push({n:x[0],p:x[1]})});
-    if(s.t.startsWith("Juices"))s.items.forEach(x=>{if(x[0]==="Fruit juice")(x[3]||[]).forEach(f=>out.push({n:f+" juice",p:x[1],src:x[0]}))});
+    if(s.t.startsWith("Juices"))s.items.forEach(x=>{if(x[0]==="Fruit juice")(x[3]||[]).forEach(f=>out.push({n:f+" juice",p:50,src:x[0]}))});
   });
   return out.filter(m=>m.p!=null&&!soldSet.has(m.src||m.n));
 }
