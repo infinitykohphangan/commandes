@@ -423,7 +423,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-28-72",LATE_MIN=15;
+const VER="2026-12-28-73",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
@@ -495,7 +495,7 @@ function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.a
   u.append(el("button",{class:state.sec===-1?"on":"",text:"All",onclick:()=>go(-1)}));
   MENU[state.cat].secs.forEach((s,i)=>(!drk||drinkGrp(s.t)===grp)&&u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
   const on=u.querySelector(".on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
-function secIcon(t){t=t.toLowerCase();const m=[["ice cream","🍨"],["breakfast extras","➕"],["breakfast","🍳"],["signature","🍹"],["classic cocktail","🍸"],["mocktail","🍹"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
+function secIcon(t){t=t.toLowerCase().replace(/ \(.*\)/,"");const m=[["ice cream","🍨"],["breakfast extras","➕"],["breakfast","🍳"],["signature","🍹"],["classic cocktail","🍸"],["mocktail","🍹"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
 function renderMenu(){
   const list=$("menuList");list.textContent="";
   const q=state.q.trim().toLowerCase();
