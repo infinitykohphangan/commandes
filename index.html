@@ -134,6 +134,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
 .sec{padding:14px 14px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mute);font-weight:700}
 .item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:var(--card);border:0;border-bottom:1px solid var(--line);padding:13px 14px;min-height:54px}
 .item .n{flex:1}
+.item.special{background:#fde047;color:#1d1d1b;font-weight:700}.item.special .p{color:#1d1d1b}
 .item .p{color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
 .item .plus{flex:none;width:34px;height:34px;border-radius:50%;background:var(--acc);color:#fff;font-size:22px;line-height:34px;text-align:center}
 .item{cursor:pointer}
@@ -417,7 +418,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-28-64",LATE_MIN=15;
+const VER="2026-12-28-65",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -506,7 +507,7 @@ function renderMenu(){
       const qn=qtyOf(it[0]);
       const minus=qn?el("button",{class:"minus",text:"−",onclick:ev=>{ev.stopPropagation();removeOne(it[0])}}):null;
       const so=soldSet.has(it[0]);
-      list.append(el("div",{class:"item"+(so?" soldout":""),onclick:()=>{if(so){alert2("Sold out: "+it[0]);return}pickItem(c,it)}},el("span",{class:"n",text:it[0]}),el("span",{class:"p",text:so?"SOLD OUT":price}),minus,qn?el("span",{class:"q",text:String(qn)}):null,el("span",{class:"plus",text:"+"})));
+      list.append(el("div",{class:"item"+(so?" soldout":"")+(it[0]==="Pornstar"||it[0]==="Infinity"?" special":""),onclick:()=>{if(so){alert2("Sold out: "+it[0]);return}pickItem(c,it)}},el("span",{class:"n",text:it[0]}),el("span",{class:"p",text:so?"SOLD OUT":price}),minus,qn?el("span",{class:"q",text:String(qn)}):null,el("span",{class:"plus",text:"+"})));
     }}}
   if(!n)list.append(el("div",{class:"empty",text:"Nothing found"}));
 }
