@@ -149,6 +149,7 @@ header h1{font-size:17px;margin:0;flex:1;letter-spacing:.04em}
     <div><label for="inName">Waiter</label><input id="inName" readonly></div>
     <div><label for="inTable">Table</label><input id="inTable" autocomplete="off" inputmode="numeric" placeholder="e.g. 12"></div>
   </div>
+  <div class="vt"><button id="btnDirect" style="flex:1">⚡ Direct table</button></div>
   <div class="tools"><button id="btnOrders">📋 Orders</button><button id="btnSold">🚫 Sold out</button><button id="btnPush" style="display:none;background:#fef3c7;border-color:#f59e0b;color:#78350f">🔔 Turn on alerts</button></div>
   <div class="vt"><input id="inView" autocomplete="off" inputmode="numeric" placeholder="Table n°"><button id="btnView">🔎 View table</button></div>
   <div class="stk"><div class="tabs" id="tabs"></div><div class="tabs sub" id="subtabs"></div></div>
@@ -416,7 +417,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-24-61",LATE_MIN=15;
+const VER="2026-12-28-62",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
 
@@ -584,12 +585,13 @@ function lineLabel(l){return l.name+(l.variant?" ("+l.variant+")":"")+(l.opt?" �
 function openCart(){
   const sh=$("shCart");sh.textContent="";
   const table=$("inTable").value.trim();
-  const title=v=>"Order"+(v?" · Table "+v:"");
+  const title=v=>"Order"+(v?" · "+(/^direct$/i.test(v)?"Direct table":tbl(v)):"");
   const h2=el("h2",{text:title(table)});
   // same value as the Table field on the main screen
   const tn=el("input",{class:"ni",id:"cartTable",autocomplete:"off",inputmode:"numeric",placeholder:"e.g. 12",style:"font-size:19px;font-weight:700"});tn.value=$("inTable").value;
   tn.oninput=e=>{const v=e.target.value;$("inTable").value=v;store.set("inf_table",v);h2.textContent=title(v.trim())};
   sh.append(h2,el("h3",{text:"Table"}),tn);abcKey(tn);
+  sh.append(el("button",{class:"ghost",text:"⚡ Direct table",onclick:()=>{tn.value="Direct";tn.oninput({target:tn})}}));
   const box=el("div");sh.append(box);
   const tot=el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{id:"cartTot",text:fmt(cartTotal())}));
   const onote=el("textarea",{rows:"2",placeholder:"Note for the whole order (optional)"});onote.value=sh._onote||"";onote.addEventListener("input",()=>{sh._onote=onote.value;store.set("inf_onote",onote.value)});
@@ -612,14 +614,14 @@ function openCart(){
 }
 function askSame(sh,table,tab){
   const box=$("shCart");box.textContent="";
-  box.append(el("h2",{text:"Table "+table+" is already open"}),
+  box.append(el("h2",{text:tbl(table)+" is already open"}),
     el("div",{class:"empty",text:fmt(tableTotal(tab.orders))+" · since "+hm(tab.orders[0].data.createdAt)}),
     el("button",{class:"big",text:"➕ Same client – add to the bill",onclick:()=>sendOrder(sh,"same")}),
     el("button",{class:"ghost",text:"🆕 New client",onclick:()=>sendOrder(sh,"new")}),
     el("button",{class:"ghost",text:"Back",onclick:openCart}));
 }
 async function sendOrder(sh,choice){
-  const table=$("inTable").value.trim(),name=state.me&&state.me.name;
+  let table=$("inTable").value.trim();const name=state.me&&state.me.name;const direct=/^direct$/i.test(table);
   if(!table){alert2("Please enter the table first.");const f=$("cartTable");if(f)f.focus();return}
   if(!state.me||!state.me.active){alert2("Account not active yet.");return}
   if(state.sending||!state.cart.length)return;
@@ -628,7 +630,8 @@ async function sendOrder(sh,choice){
   const tab=openTab(table);
   if(!choice&&tab&&tab.orders.some(o=>!allVoid(o))){askSame(sh,table,tab);return}
   state.sending=true;
-  const row={id:(crypto.randomUUID?crypto.randomUUID():"o"+Date.now()+Math.random().toString(16).slice(2)),created_at:new Date().toISOString(),table_no:table,new_client:choice==="new",server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
+  if(direct)table=await nextDirect();
+  const row={id:(crypto.randomUUID?crypto.randomUUID():"o"+Date.now()+Math.random().toString(16).slice(2)),created_at:new Date().toISOString(),table_no:table,new_client:direct||choice==="new",server_id:state.me.id,server_name:name,note:(sh._onote||"").trim(),status:"new",
     items:state.cart.map(l=>({name:lineLabel(l),qty:l.qty,price:l.price==null?null:l.price,note:l.note||"",dest:l.dest,cat:l.cat})).concat(
       // drink included with a breakfast: a free line for the Bar
       state.cart.filter(l=>l.drink).map(l=>({name:l.drink+" (with breakfast)",qty:l.qty,price:0,note:"",dest:"Bar",cat:"drinks"}))),
@@ -639,7 +642,7 @@ async function sendOrder(sh,choice){
     catch(e){if(e&&e.code&&e.code!=="23505")throw e;if(!(e&&e.code==="23505")){const q=getQ();q.push(row);setQ(q);queued=true}}
     state.cart=[];sh._onote="";closeOv("ovCart");updateCartBar();renderMenu();
     $("inTable").value="";store.set("inf_table","");$("inTable").setAttribute("inputmode","numeric");$("inTable").nextSibling.textContent="ABC";
-    const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓";s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
+    const s=$("sent");s.textContent=queued?"📶 No network – order kept, will send itself":"Order sent ✓"+(direct?" · "+table:"");s.classList.add("show");setTimeout(()=>s.classList.remove("show"),queued?3500:1800);
     qBanner();
   }catch(e){alert2("Could not send ("+(e&&(e.message||e.code)||"error")+"). Try again.")}
   state.sending=false;
@@ -656,7 +659,7 @@ async function flushQ(){
   try{for(const row of q.slice()){
     let error=null;
     try{({error}=await SUPA.from("food_orders").insert(row))}catch(e){break}
-    if(error&&refused(error)){const d=getDead();d.push(row);setDead(d);banner("⛔ An order was refused (table "+row.table_no+"). Open 📋 Orders.")}
+    if(error&&refused(error)){const d=getDead();d.push(row);setDead(d);banner("⛔ An order was refused ("+tbl(row.table_no)+"). Open 📋 Orders.")}
     else if(error&&error.code!=="23505")break;
     setQ(getQ().filter(r=>r.id!==row.id));
   }}finally{flushing=false}
@@ -665,7 +668,7 @@ async function flushQ(){
 function drawDead(box){
   getDead().forEach(r=>{
     const x=el("button",{text:"Delete",onclick:()=>{if(x.textContent==="Delete"){x.textContent="Tap again to delete";x.classList.add("sure");return}setDead(getDead().filter(o=>o.id!==r.id));drawOrders()}});
-    box.append(el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"⛔ Table "+r.table_no}),el("small",{text:"REFUSED – not sent"})),
+    box.append(el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"⛔ "+tbl(r.table_no)}),el("small",{text:"REFUSED – not sent"})),
       ...(r.items||[]).map(i=>el("div",{class:"l"},el("span",{class:"x",text:i.qty+"× "+i.name}))),
       el("div",{class:"l"},el("button",{text:"Send again",onclick:()=>{const q=getQ();q.push(Object.assign({},r,{server_id:state.me.id,server_name:state.me.name}));setQ(q);setDead(getDead().filter(o=>o.id!==r.id));flushQ().then(drawOrders)}}),x)));
   });
@@ -751,7 +754,7 @@ function stationCard(o){
   const sts=mine.map(({it})=>iState(o,it));
   const gone=sts.every(x=>x==="picked"||x==="void");
   const card=el("div",{class:"ord"+(gone?" done":pend.length?"":" waitp")+(late||sts.every(x=>x==="void")?" late":"")+(freshIds.has(o.id)&&!gone?" fresh":"")});
-  card.append(el("div",{class:"hd"},el("span",{class:"tb"},bi("Table "+tName(d),"စားပွဲ "+tName(d)),isAddition(o)?el("span",{class:"addb",text:kitchenMy()?"➕ ထပ်မှာ ADD":"➕ ADD"}):null),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
+  card.append(el("div",{class:"hd"},el("span",{class:"tb"},bi(tbl(tName(d)),isDirect(d.table)?null:"စားပွဲ "+tName(d)),isAddition(o)?el("span",{class:"addb",text:kitchenMy()?"➕ ထပ်မှာ ADD":"➕ ADD"}):null),el("span",{class:"mt"+(late?" lt":""),text:(d.server||"")+" · "+ago(d.createdAt)+(late?" ⏱":"")})));
   if(pend.some(({it})=>!it.tk))card.append(el("button",{class:"allr take",style:"background:#f59e0b;color:#1d1d1b;font-size:20px;padding:16px",onclick:async()=>{
     try{const {error}=await SUPA.rpc("take_order",{p_order:o.id,p_dest:state.station});if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}},bi("🔔 TAKE ORDER","🔔 အော်ဒါယူမည်")));
   mine.forEach(({it,ix})=>{const st=iState(o,it);
@@ -791,7 +794,7 @@ function orderCard(tab){
   const out=items.filter(x=>iState(x.o,x.i)==="picked").length,late=list.some(isLate);
   if(late)card.classList.add("late");
   const names=[...new Set(list.map(o=>o.data.server).filter(x=>x))].join(", ");
-  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:"Table "+tName(last)}),el("span",{class:"mt"+(late?" lt":""),text:names+" · "+ago(last.createdAt)+" · "+out+"/"+items.length+" out"+(tab.paid?" · BILL DONE ✔":"")+(late?" ⏱":"")})));
+  card.append(el("div",{class:"hd"},el("span",{class:"tb",text:tbl(tName(last))}),el("span",{class:"mt"+(late?" lt":""),text:names+" · "+ago(last.createdAt)+" · "+out+"/"+items.length+" out"+(tab.paid?" · BILL DONE ✔":"")+(late?" ⏱":"")})));
   list.forEach((o,i)=>orderPart(card,o,i));
   const missing=items.some(x=>x.i.price==null);
   card.append(el("div",{class:"ft"},el("span",{text:"TOTAL"}),el("span",null,fmt(tableTotal(list)),missing?el("small",{text:" + unpriced items"}):null)));
@@ -837,6 +840,15 @@ function renderCashier(){
 setInterval(()=>{if(state.mode==="cashier"&&orders.length)renderCashier()},30000);
 const toOrder=r=>({id:r.id,data:{serverId:r.server_id,table:r.table_no,server:r.server_name,note:r.note,status:r.status,createdAt:new Date(r.created_at).getTime(),doneAt:r.done_at?new Date(r.done_at).getTime():0,enteredAt:r.entered_at||null,items:r.items,total:r.total,newClient:!!r.new_client,movedFrom:r.moved_from||"",movedAt:r.moved_at?new Date(r.moved_at).getTime():0,movePending:r.move_ack===false,movedBy:r.moved_by||""}});
 const tName=d=>d.table+(d.movedFrom?" (ex-"+d.movedFrom+")":"");
+// direct orders (no table): stored as "Direct 1", "Direct 2"… – shown as "Direct table" on every screen
+const isDirect=t=>/^direct\b/i.test(String(t||""));
+const tbl=v=>isDirect(v)?String(v).replace(/^direct/i,"Direct table"):"Table "+v;
+async function nextDirect(){
+  let names=orders.filter(o=>o.data.createdAt>=dayStart()).map(o=>o.data.table).concat(getQ().map(r=>r.table_no));
+  try{const r=await Promise.race([SUPA.from("food_orders").select("table_no").ilike("table_no","direct%").gte("created_at",new Date(dayStart()).toISOString()),new Promise(res=>setTimeout(()=>res({}),2500))]);
+    if(r.data)names=names.concat(r.data.map(x=>x.table_no))}catch(e){}
+  return "Direct "+(Math.max(0,...names.map(n=>+(/^direct\s+(\d+)$/i.exec(n||"")||[0,0])[1]))+1);
+}
 // when an order arrived at its current table (a bill paid there before that does not concern it)
 const arrived=o=>o.data.movedAt||o.data.createdAt;
 let pollT=null,chan=null,alerted=new Set(),audioCtx=null;
@@ -888,12 +900,12 @@ function checkReady(){
   groups.forEach(g=>{g.idx.forEach(ix=>{const k=g.o.id+":"+ix;if(!alerted.has(k)){alerted.add(k);fresh=true}});
     if(redraw&&state.mode!=="cashier"){
       const what=g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ");
-      box.append(el("div",{class:"rd"},el("span",{text:"🔔 Table "+tName(g.o.data)+" READY: "+what}),el("button",{text:"I take it",onclick:()=>carryItems(g.o.id,g.idx,false)})));
+      box.append(el("div",{class:"rd"},el("span",{text:"🔔 "+tbl(tName(g.o.data))+" READY: "+what}),el("button",{text:"I take it",onclick:()=>carryItems(g.o.id,g.idx,false)})));
     }});
-  if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 Table "+tName(g.o.data)+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),servedBtn(g))));
+  if(redraw&&state.mode!=="cashier")carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{},el("b",{text:"🏃 "+tbl(tName(g.o.data))+": "+g.what.join(", ")}),el("small",{text:g.who+" is bringing it · "+(mins(g)?mins(g)+" min ago":"just now")})),servedBtn(g))));
   if(redraw&&till){
-    groups.forEach(g=>box.append(el("div",{class:"rd"},el("span",{text:"🟢 Table "+tName(g.o.data)+" READY, not taken: "+g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ")}))));
-    carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{text:"🔵 Table "+tName(g.o.data)+" on the way with "+g.who+": "+g.what.join(", ")}))));
+    groups.forEach(g=>box.append(el("div",{class:"rd"},el("span",{text:"🟢 "+tbl(tName(g.o.data))+" READY, not taken: "+g.idx.map(ix=>g.its[ix].qty+"× "+g.its[ix].name).join(", ")}))));
+    carry.forEach(g=>box.append(el("div",{class:"cy"},el("span",{text:"🔵 "+tbl(tName(g.o.data))+" on the way with "+g.who+": "+g.what.join(", ")}))));
   }
   if(state.mode==="cashier")return;
   if(groups.length&&(fresh||Date.now()-lastRing>10000)){lastRing=Date.now();bell()}
@@ -909,14 +921,14 @@ async function pull(){
       if(!firstSnap&&role()==="cashier"&&r.data.some(b=>!b.done_at&&b.server_id!==state.me.id&&!bills.some(x=>x.id===b.id)))beep();
       bills=r.data.map(b=>Object.assign({},b))}
   }catch(e){}
-  if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(role()==="cashier"||state.station==="all"||it.dest===state.station))gone.push("Table "+o.data.table+": "+it.name+" CANCELLED")}));
+  if(!firstSnap){const gone=[];next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>{if(it.st==="void"&&prevSt.get(o.id+":"+ix)!=="void"&&prevSt.has(o.id+":"+ix)&&(role()==="cashier"||state.station==="all"||it.dest===state.station))gone.push(tbl(o.data.table)+": "+it.name+" CANCELLED")}));
     if(gone.length){const msg=gone.join(" · ");
       if(role()==="cashier"){banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("cancel")}
       else if(state.mode==="cashier"){alert2(msg);if(state.station!=="all")loud("new")}}}
   if(!firstSnap){const stn=state.mode==="cashier"&&state.station!=="all",cash=role()==="cashier"&&!stn;
     const now=next.filter(o=>o.data.movedAt&&!orders.some(x=>x.id===o.id&&x.data.movedAt===o.data.movedAt)&&o.data.movedBy!==state.me.id
       &&(cash||stn&&(o.data.items||[]).some(i=>i.qty!==0&&i.dest===state.station&&(iState(o,i)==="new"||iState(o,i)==="ready"))));
-    if(now.length){const msg=[...new Set(now.map(o=>"🔀 "+(kitchenMy()?"စားပွဲပြောင်း ":"")+"Table "+o.data.movedFrom+" → "+o.data.table))].join(" · ");banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("new")}}
+    if(now.length){const msg=[...new Set(now.map(o=>"🔀 "+(kitchenMy()?"စားပွဲပြောင်း ":"")+tbl(o.data.movedFrom)+" → "+o.data.table))].join(" · ");banner(msg);setTimeout(()=>{if($("banner").textContent===msg)banner("")},30000);if(soundOn)loud("new")}}
   next.forEach(o=>(Array.isArray(o.data.items)?o.data.items:[]).forEach((it,ix)=>prevSt.set(o.id+":"+ix,it.st||"x")));
   loadExtras();
   if(!firstSnap){let nw=false;const cash=role()==="cashier";next.forEach(o=>{if(!orders.some(x=>x.id===o.id)&&!o.data.movedAt){
@@ -933,6 +945,7 @@ $("inTable").value=store.get("inf_table");
 try{orders=JSON.parse(store.get("inf_cache")||"[]").map(toOrder)}catch(e){}
 $("inTable").oninput=e=>store.set("inf_table",e.target.value);
 abcKey($("inTable"));
+$("btnDirect").onclick=()=>{$("inTable").value="Direct";store.set("inf_table","Direct")};
 $("q").addEventListener("input",e=>{state.q=e.target.value;renderTabs();renderMenu()});
 try{state.cart=JSON.parse(store.get("inf_cart")||"[]")||[];$("shCart")._onote=store.get("inf_onote")||""}catch(e){}
 renderTabs();renderMenu();
@@ -1129,7 +1142,7 @@ async function sales(){
     const det=el("div",{style:"display:none;margin:-4px 0 12px"}),arrow=el("span",{text:"▸"});
     ords.filter(o=>String(o.server_name)===k).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at)).forEach(o=>{
       const its=(Array.isArray(o.items)?o.items:[]).filter(i=>i.qty!==0),sum=its.reduce((a,i)=>a+(i.st==="void"||i.price==null?0:i.price*i.qty),0);
-      det.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:baht(sum)})));
+      det.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:tbl(o.table_no)}),el("span",{text:baht(sum)})));
       its.forEach(i=>det.append(el("div",{style:"padding:3px 0 3px 86px;font-size:15px"+(i.st==="void"?";text-decoration:line-through;opacity:.6":""),text:(Number(i.qty)||1)+"× "+i.name+(i.note?" ("+i.note+")":"")})));
     });
     L.append(el("div",{class:"tot",style:"cursor:pointer",onclick:()=>{const open=det.style.display==="none";det.style.display=open?"block":"none";arrow.textContent=open?"▾":"▸"}},arrow,el("b",{text:k}),el("span",{text:wtr[k].n+" orders"}),el("b",{text:baht(wtr[k].t)})),det);
@@ -1137,7 +1150,7 @@ async function sales(){
   L.append(el("h2",{class:"sub",text:"By item"}));
   Object.keys(itm).sort((a,b)=>itm[b].t-itm[a].t||itm[b].q-itm[a].q).forEach(k=>L.append(el("div",{class:"tot"},el("b",{text:itm[k].q+"× "+k}),el("span",{text:itm[k].d||""}),el("b",{text:itm[k].t?baht(itm[k].t):"—"}))));
   L.append(el("h2",{class:"sub",text:"All orders"}));
-  ords.slice().reverse().forEach(o=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:"Table "+o.table_no}),el("span",{text:o.server_name}),el("span",{text:baht((Array.isArray(o.items)?o.items:[]).reduce((a,i)=>a+(i.st==="void"||i.price==null?0:i.price*i.qty),0))}))));
+  ords.slice().reverse().forEach(o=>L.append(el("div",{class:"sh"},el("span",{class:"d",text:hm(o.created_at)}),el("span",{class:"nm",text:tbl(o.table_no)}),el("span",{text:o.server_name}),el("span",{text:baht((Array.isArray(o.items)?o.items:[]).reduce((a,i)=>a+(i.st==="void"||i.price==null?0:i.price*i.qty),0))}))));
 }
 $("adSalCsv").onclick=()=>{
   const q=v=>'"'+String(v==null?"":v).replace(/"/g,'""')+'"';
@@ -1200,7 +1213,7 @@ function drawOrders(){
   const cut=dayStart();
   const list=orders.filter(o=>o.data.createdAt>=cut).sort((a,b)=>b.data.createdAt-a.data.createdAt);
   getQ().slice().reverse().forEach(r=>{
-    const c=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+r.table_no}),el("small",{text:"⏳ NOT SENT YET · "+hm(new Date(r.created_at).getTime())})));
+    const c=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:tbl(r.table_no)}),el("small",{text:"⏳ NOT SENT YET · "+hm(new Date(r.created_at).getTime())})));
     (r.items||[]).forEach(it=>c.append(el("div",{class:"l"},el("span",{class:"x",text:it.qty+"× "+it.name}))));
     sh.append(c)});
   drawDead(sh);
@@ -1221,7 +1234,7 @@ function openMove(name){
   const holder=el("div",null,inp);abcKey(inp);
   const draw=()=>{
     sh.textContent="";sure="";
-    sh.append(el("h2",{text:"Move table "+name}),
+    sh.append(el("h2",{text:"Move "+tbl(name)}),
       el("button",{class:"opt"+(some?"":" on"),onclick:()=>{some=false;draw()}},el("span",{class:"l",text:"All the table"})),
       el("button",{class:"opt"+(some?" on":""),onclick:()=>{some=true;draw()}},el("span",{class:"l",text:"Only some guests"})));
     const tab0=openTab(name),rows=tab0?splitRows(tab0.orders):[];
@@ -1248,7 +1261,7 @@ function openMove(name){
         const everything=picked===list.reduce((a,r)=>a+r.left,0)&&!paidSum(tab.orders);
         if(!everything){items=[];list.forEach(r=>{let n=sel[r.k]||0;r.lines.forEach(l=>{const q=Math.min(n,l.q);if(q>0){items.push({o:l.o,i:l.i,q});n-=q}})})}
       }
-      if(dest&&sure!==tKey(to)){sure=tKey(to);btn.disabled=false;btn.textContent="Table "+to+" has guests – tap again to join both bills";return}
+      if(dest&&sure!==tKey(to)){sure=tKey(to);btn.disabled=false;btn.textContent=tbl(to)+" has guests – tap again to join both bills";return}
       try{const {error}=items?await SUPA.rpc("split_table",{p_items:items,p_to:to,p_merge:!!dest}):await SUPA.rpc("move_table",{p_ids:tab.orders.map(o=>o.id),p_to:to,p_merge:!!dest});if(error)throw error;
         closeOv("ovItem");await pull();alert2("🔀 "+(items?"Some guests of table ":"Table ")+name+" moved to "+to)}
       catch(e){btn.disabled=false;alert2("Could not move – check the Wi-Fi and try again")}}});
@@ -1259,7 +1272,7 @@ function openMove(name){
 }
 function orderRows(o,leftOnly){
     const items=Array.isArray(o.data.items)?o.data.items:[];
-    const card=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:"Table "+tName(o.data)}),el("small",{text:(o.data.server||"")+" · "+hm(o.data.createdAt)})));
+    const card=el("div",{class:"oo"},el("div",{class:"h"},el("span",{text:tbl(tName(o.data))}),el("small",{text:(o.data.server||"")+" · "+hm(o.data.createdAt)})));
     items.forEach((it,ix)=>{
       const st=iState(o,it),k=o.id+":"+ix,paidN=paidQty(o.id,ix),qty=leftOnly&&st!=="void"?it.qty-paidN:it.qty;
       if(qty<=0)return;
@@ -1280,7 +1293,7 @@ function tableButtons(t){
   const asked=billAsked(t);
   const ask=el("button",{class:"ask",text:asked?"✔ Bill asked":"🧾 Ask bill",onclick:()=>askBill(t,ask)});
   if(asked)ask.disabled=true;
-  return el("div",{class:"tb2"},el("button",{text:"🔎 View table "+t,onclick:()=>showTable(t)}),ask);
+  return el("div",{class:"tb2"},el("button",{text:"🔎 View "+(isDirect(t)?tbl(t):"table "+t),onclick:()=>showTable(t)}),ask);
 }
 const openBills=()=>bills.filter(b=>!b.done_at);
 /* partial bill: some guests leave and pay a few items; b.items = [{o:order,i:line,q,name,price}] */
@@ -1303,7 +1316,7 @@ function splitRows(list){
 }
 function drawSplit(sh,list){
   const cash=split.cash,leave=()=>{split=null;if(cash){viewTable="";closeOv("ovOrders")}else drawOrders()};
-  sh.append(sheetHead((cash?"Mark paid – Table ":"Partial bill – Table ")+viewTable,"ovOrders",leave));
+  sh.append(sheetHead((cash?"Mark paid – ":"Partial bill – ")+tbl(viewTable),"ovOrders",leave));
   sh.append(el("div",{class:"empty",text:cash?"What has been paid?":"What are the leaving guests paying?"}));
   const rows=splitRows(list),card=el("div",{class:"oo"});
   let sum=0,count=0,all=true;
@@ -1324,7 +1337,7 @@ function drawSplit(sh,list){
       if(error)throw error;
       if(cash){const r=await SUPA.from("bill_requests").update({done_at:new Date().toISOString(),done_by:state.me.name}).eq("id",row.id);if(r.error)throw r.error}
       split=null;await pull();
-      if(cash){viewTable="";closeOv("ovOrders");alert2("💵 Table "+row.table_no+(items?": payment saved":" paid and closed"))}else{drawOrders();alert2(items?"🧾 Partial bill asked":"🧾 Bill asked")}}
+      if(cash){viewTable="";closeOv("ovOrders");alert2("💵 "+tbl(row.table_no)+(items?": payment saved":" paid and closed"))}else{drawOrders();alert2(items?"🧾 Partial bill asked":"🧾 Bill asked")}}
     catch(e){btn.disabled=false;alert2("Could not send – check the Wi-Fi and try again")}}});
   if(!count)btn.disabled=true;
   sh.append(btn,el("button",{class:"ghost",text:"Cancel",onclick:leave}));
@@ -1352,7 +1365,7 @@ function reopenBtn(b,cls,label){
   const btn=el("button",{class:cls,text:armed()?"Not paid yet? Tap again":label,onclick:async()=>{
     if(!armed()){reArm={id:b.id,t:Date.now()};btn.textContent="Not paid yet? Tap again";setTimeout(()=>{if(!armed())btn.textContent=label},4100);return}
     reArm={id:"",t:0};btn.disabled=true;
-    try{const {error}=await SUPA.from("bill_requests").update({reopened_at:new Date().toISOString(),reopened_by:state.me.name}).eq("id",b.id);if(error)throw error;await pull();drawOrders();alert2(isPart(b)?"↩ Payment undone":"↩ Table "+b.table_no+" reopened")}
+    try{const {error}=await SUPA.from("bill_requests").update({reopened_at:new Date().toISOString(),reopened_by:state.me.name}).eq("id",b.id);if(error)throw error;await pull();drawOrders();alert2(isPart(b)?"↩ Payment undone":"↩ "+tbl(b.table_no)+" reopened")}
     catch(e){btn.disabled=false;alert2("Could not reopen – check the Wi-Fi and try again")}}});
   return btn;
 }
@@ -1363,7 +1376,7 @@ function drawTable(sh){
   const list=tableOrders(viewTable),asked=billAsked(viewTable);
   if(split&&(split.t!==tKey(viewTable)||!list.length||asked)){const c=split.cash;split=null;if(c){viewTable="";closeOv("ovOrders");return}}
   if(split)return drawSplit(sh,list);
-  sh.append(sheetHead("Table "+viewTable,"ovOrders",()=>showTable("")));
+  sh.append(sheetHead(tbl(viewTable),"ovOrders",()=>showTable("")));
   const closed=lastClosed(viewTable);
   const paidTab=closed&&!list.length?allTabs().filter(t=>t.key===tKey(viewTable)&&t.paid).pop():null;
   if(paidTab){
@@ -1412,7 +1425,7 @@ async function askBill(t,btn){
     const {error}=await SUPA.from("bill_requests").insert({table_no:no,server_id:state.me.id,server_name:state.me.name});
     if(error&&error.code!=="23505")throw error;
     if(error){await pull();if(!openBills().some(b=>tKey(b.table_no)===tKey(t)&&bTime(b.created_at)>=list[list.length-1].data.createdAt-60000)){btn.disabled=false;alert2("An older bill for this table is still open – ask the cashier to tap Bill done first");return}}
-    await pull();drawOrders();alert2("🧾 Bill asked for table "+no);
+    await pull();drawOrders();alert2("🧾 Bill asked for "+tbl(no));
   }catch(e){btn.disabled=false;alert2("Could not send – check the Wi-Fi and try again")}
 }
 async function billDone(id){try{const {error}=await SUPA.from("bill_requests").update({done_at:new Date().toISOString(),done_by:state.me.name}).eq("id",id);if(error)throw error;await pull()}catch(e){alert2("Update failed. Try again.")}}
@@ -1427,10 +1440,10 @@ function renderBills(){
   const box=$("billBox");box.textContent="";
   if(role()!=="cashier")return;
   pendingMoves().forEach(g=>{const btn=el("button",{text:"Entered in the shop ✔",onclick:()=>ackMove(g.ids,btn)});
-    box.append(el("div",{class:"bill",style:"background:#b45309"},el("span",{text:"🔀 TABLE "+g.from+" → "+g.to},el("small",{style:"font-size:18px",text:Object.entries(g.what).map(([n,q])=>q+"× "+n).join(", ")}),el("small",{text:ago(g.at)})),btn))});
+    box.append(el("div",{class:"bill",style:"background:#b45309"},el("span",{text:"🔀 "+tbl(g.from).toUpperCase()+" → "+tbl(g.to).toUpperCase()},el("small",{style:"font-size:18px",text:Object.entries(g.what).map(([n,q])=>q+"× "+n).join(", ")}),el("small",{text:ago(g.at)})),btn))});
   openBills().forEach(b=>{const part=isPart(b),list=part?[]:billTab(b),paid=paidSum(list);
     const info=(b.server_name||"")+" · "+ago(new Date(b.created_at).getTime())+(part?" · "+fmt(partSum(b)):list.length?" · "+fmt(due(list))+(paid?" left ("+fmt(paid)+" already paid)":""):"");
-    box.append(el("div",{class:"bill"},el("span",{text:(part?"➗ PARTIAL BILL – Table ":"🧾 BILL – Table ")+b.table_no},part?el("small",{style:"font-size:18px",text:partText(b)}):null,el("small",{text:info})),el("button",{text:"Bill done ✔",onclick:()=>billDone(b.id)})))});
+    box.append(el("div",{class:"bill"},el("span",{text:(part?"➗ PARTIAL BILL – ":"🧾 BILL – ")+tbl(b.table_no)},part?el("small",{style:"font-size:18px",text:partText(b)}):null,el("small",{text:info})),el("button",{text:"Bill done ✔",onclick:()=>billDone(b.id)})))});
 }
 function viewTableNow(){split=null;const t=$("inView").value.trim();if(!t){$("inView").focus();return}viewTable=t;$("inView").blur();drawOrders();openOv("ovOrders");pull().then(()=>{if($("ovOrders").classList.contains("show"))drawOrders()})}
 $("btnView").onclick=viewTableNow;
