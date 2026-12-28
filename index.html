@@ -423,7 +423,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-28-73",LATE_MIN=15;
+const VER="2026-12-28-74",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
@@ -508,7 +508,7 @@ function renderMenu(){
     const secs=MENU[state.cat].secs;
     if(MENU[state.cat].id!=="drinks")secs.forEach(tile);
     else if(state.grp===null){
-      DRINK_GRPS.forEach(([h,ic,sub],n)=>{
+      [1,0,2].forEach(n=>{const [h,ic,sub]=DRINK_GRPS[n];
         const mine=secs.map((sc,i)=>i).filter(i=>drinkGrp(secs[i].t)===n);if(!mine.length)return;
         const cnt=mine.reduce((a,i)=>a+secs[i].items.reduce((x,it)=>x+qtyOf(it[0]),0),0);
         g.append(el("div",{class:"tile big",onclick:()=>{if(n===2)state.sec=mine[0];else state.grp=n;renderTabs();renderMenu();window.scrollTo(0,0)}},el("b",{text:ic}),el("span",{text:h+(cnt?"  ("+cnt+")":"")}),el("small",{text:sub})));
