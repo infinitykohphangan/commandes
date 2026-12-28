@@ -352,7 +352,7 @@ const MENU=[
  {t:"Sets",items:[["#72 Eden set",1290],["#73 Godzilla set",1350],["#100 Unagi set",1350],["#68 Salmon set",990],["#70 Full moon set",1300],["#71 Infinity set",2150]]}
 ]},
 {id:"drinks",name:"Drinks",dest:"Bar",secs:[
- {t:"Water & soda",items:[["Mineral water",40],["Soda water",40],["Evian",100],["Perrier",120],["San Pellegrino 50cl",180],["Coke",50],["Diet Coke",50],["Coke Zero",50],["Sprite",50],["Fanta",50],["Ice tea peach",50],["Ice tea lemon",50],["Thai Red Bull",50],["Schweppes tonic",50],["Schweppes manao",50],["Ginger ale",50],["European Red Bull",140]]},
+ {t:"Water & soda",items:[["Mineral water",40],["Big Bottle Water",120],["Soda water",40],["Evian",100],["Perrier",120],["San Pellegrino 50cl",180],["Coke",50],["Diet Coke",50],["Coke Zero",50],["Sprite",50],["Fanta",50],["Ice tea peach",50],["Ice tea lemon",50],["Thai Red Bull",50],["Schweppes tonic",50],["Schweppes manao",50],["Ginger ale",50],["European Red Bull",140]]},
  {t:"Coffee & tea",items:[hi("Espresso",80),hi("Americano",80),["Iced coffee",100],hi("Macchiato freddo / caldo",120),hi("Cappuccino",140),hi("Latte macchiato",140),hi("Lemon Lipton tea",80),hi("Moroccan tea with fresh mint",140)]},
  {t:"Juices, shakes, lemonade",items:[["Fruit juice",100,null,["Orange","Pineapple","Apple","Strawberry","Cranberry","Mango","Tomato"]],["Fresh fruit juice",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry"]],["Fresh fruit shake",120,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Milkshake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Yogurt Shake",140,null,["Banana","Mango","Watermelon","Lemon","Orange","Carrot","Pineapple","Strawberry","Coco"]],["Fresh coconut",100],["Homemade lemonade",120,null,["Pineapple with basil","Ginger with orange","Berry mix"]]]},
  {t:"Signature cocktails",items:[["Infinity Sunset",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Red Square",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Trip to Mexico",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Happiness Life",null,[["Non-alcoholic",140],["+ Rum Bacardi",280]]],["Green Power",null,[["Non-alcoholic",140],["+ Vodka Smirnoff",280]]],["Summer Snow",null,[["Non-alcoholic",140],["+ Gin Gordons",280]]],["Coco Loco (in a coconut)",290]]},
@@ -367,7 +367,7 @@ const MENU=[
  {t:"Tequila",items:[sb("Sierra",130,2200),sb("Herradura Blanco",240,4200),["Tequila Rose",100]]},
  {t:"Whisky",items:[sb("J&B",130,2200),sb("Johnnie Walker Red",130,2200),sb("Heaven Hill",130,2200),sb("Wild Turkey",180,3000),sb("Jim Beam",180,3000),sb("Jack Daniels",220,3900),sb("Johnnie Walker Black",220,4250),sb("Chivas Regal 12",220,4250),["Glenfiddich 15 years",400],["The Balvenie 15 years",550],["Sang Som",null,[["Single",100]],null],["Mixer (+50)",50]]},
  {t:"Aperitifs, liqueurs, cognac",items:[["Martini Dry / Bianco / Rosso",130,null,["Dry","Bianco","Rosso"]],["Pastis",120],["Ricard",140],["Campari (orange or soda)",220,null,["Orange","Soda water"]],["Porto Tio Pepe",130],["Amaretto",160],["Limoncello",160],["Green Pepermint",160],["Sambuca",160],["Malibu on the rocks",140],["Baileys",180],["Jagermeister",180],["Cointreau",180],["Absinthe 70%",350],["Camus VSOP",320]]},
- {t:"Other",items:[["Cigarettes Camel Blue",100],["Cigarettes Camel Yellow",100],["Shisha",800,null,["Apple","Strawberry","Mint","Grape"]]]}
+ {t:"Other",items:[["Cigarettes Camel Blue",100],["Cigarettes Camel Yellow",100],["Shisha",800,null,["Apple","Strawberry","Mint","Grape"]],["Fruit platter",250],["Veggie platter",250],["Towel",100]]}
 ]},
 {id:"bkf",name:"Breakfast",dest:"Kitchen",kcat:"west",secs:[
  {t:"Breakfast classics",items:[["Continental Breakfast",250,null,DRK],["Full English Breakfast",320,null,EGG,DRK],["Vegetarian Breakfast",280,null,EGG,DRK]]},
@@ -525,7 +525,7 @@ function mixersFor(c,it){
   const sec=c.secs.find(s=>s.items.includes(it));if(!sec||!SPIRITS.includes(sec.t))return[];
   const out=[];
   c.secs.forEach(s=>{
-    if(s.t==="Water & soda")s.items.forEach(x=>{if(!["Mineral water","Evian","Perrier","San Pellegrino 50cl"].includes(x[0]))out.push({n:x[0],p:x[1]})});
+    if(s.t==="Water & soda")s.items.forEach(x=>{if(!["Mineral water","Big Bottle Water","Evian","Perrier","San Pellegrino 50cl"].includes(x[0]))out.push({n:x[0],p:x[1]})});
     if(s.t.startsWith("Juices"))s.items.forEach(x=>{if(x[0]==="Fruit juice")(x[3]||[]).forEach(f=>out.push({n:f+" juice",p:x[1],src:x[0]}))});
   });
   return out.filter(m=>m.p!=null&&!soldSet.has(m.src||m.n));
