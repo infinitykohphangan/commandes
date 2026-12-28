@@ -420,9 +420,9 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-28-67",LATE_MIN=15;
+const VER="2026-12-28-68",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
-const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,q:"",cart:[],db:null,sending:false};
+const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
 /* ---------- Burmese for the kitchen screen (English stays underneath) ---------- */
 const MY_DISH={
@@ -481,11 +481,16 @@ document.querySelectorAll("#modeSeg button").forEach(b=>b.addEventListener("clic
 /* ---------- waiter: menu ---------- */
 function lineKey(it,variant,opt){return [it.n,variant||"",opt||""].join("|")}
 function qtyOf(name){return state.cart.filter(l=>l.base===name).reduce((s,l)=>s+l.qty,0)}
-function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.append(el("button",{class:i===state.cat?"on":"",text:c.name,onclick:()=>{state.cat=i;state.sec=-1;renderTabs();renderMenu();window.scrollTo(0,0)}})));
+// drinks are split in 3 big squares: alcohol, no alcohol, everything else
+const DRINK_GRPS=[["Alcohol","🍸"],["No alcohol","🥤"],["Other","➕"]];
+const drinkGrp=t=>["Water & soda","Coffee & tea","Juices, shakes, lemonade","Mocktails"].includes(t)?1:t==="Other"?2:0;
+function renderTabs(){const t=$("tabs");t.textContent="";MENU.forEach((c,i)=>t.append(el("button",{class:i===state.cat?"on":"",text:c.name,onclick:()=>{state.cat=i;state.sec=-1;state.grp=null;renderTabs();renderMenu();window.scrollTo(0,0)}})));
   const u=$("subtabs");u.textContent="";u.style.display=state.q.trim()?"none":"flex";
   const go=i=>{state.sec=i;renderTabs();renderMenu();window.scrollTo(0,0)};
+  const drk=MENU[state.cat].id==="drinks",sg=MENU[state.cat].secs[state.sec],grp=!drk?null:sg?drinkGrp(sg.t):state.grp;
+  if(drk&&(grp===null||grp===2))u.style.display="none";
   u.append(el("button",{class:state.sec===-1?"on":"",text:"All",onclick:()=>go(-1)}));
-  MENU[state.cat].secs.forEach((s,i)=>u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
+  MENU[state.cat].secs.forEach((s,i)=>(!drk||drinkGrp(s.t)===grp)&&u.append(el("button",{class:state.sec===i?"on":"",text:s.t.replace(/ \(.*\)$/,""),onclick:()=>go(i)})));
   const on=u.querySelector(".on");if(on&&on.scrollIntoView)on.scrollIntoView({inline:"center",block:"nearest"})}
 function secIcon(t){t=t.toLowerCase();const m=[["ice cream","🍨"],["breakfast extras","➕"],["breakfast","🍳"],["signature","🍹"],["classic cocktail","🍸"],["mocktail","🍹"],["shooter","🥃"],["rum","🥃"],["vodka","🍸"],["gin","🍸"],["tequila","🌵"],["whisky","🥃"],["aperitif","🥂"],["wine by glass","🍷"],["wine by bottle","🍾"],["beer","🍺"],["water","💧"],["coffee","☕"],["juice","🥤"],["other","➕"],["salad","🥗"],["soup","🍲"],["curry","🍛"],["noodle","🍜"],["appetizer","🍢"],["sandwich","🥪"],["burger","🍔"],["panini","🥖"],["pasta","🍝"],["meat","🥩"],["pizza","🍕"],["nigiri","🍣"],["maki","🍙"],["roll","🍣"],["tempura","🍤"],["sashimi","🐟"],["bowl","🥣"],["set","🍱"],["thai","🌶️"]];for(const [k,v] of m)if(t.includes(k))return v;return"🍽️"}
 function renderMenu(){
@@ -496,21 +501,21 @@ function renderMenu(){
   if(!q&&state.sec<0){
     const g=el("div",{class:"tiles"});
     const tile=(sc,i)=>{const cnt=sc.items.reduce((a,it)=>a+qtyOf(it[0]),0);
-      g.append(el("div",{class:"tile",onclick:()=>{state.sec=i;renderMenu();window.scrollTo(0,0)}},el("b",{text:secIcon(sc.t)}),el("span",{text:sc.t.replace(/ \(.*\)$/,"")+(cnt?"  ("+cnt+")":"")})))};
+      g.append(el("div",{class:"tile",onclick:()=>{state.sec=i;renderTabs();renderMenu();window.scrollTo(0,0)}},el("b",{text:secIcon(sc.t)}),el("span",{text:sc.t.replace(/ \(.*\)$/,"")+(cnt?"  ("+cnt+")":"")})))};
     const secs=MENU[state.cat].secs;
     if(MENU[state.cat].id!=="drinks")secs.forEach(tile);
-    else{
-      // drinks: alcohol first, then no alcohol, then everything else
-      const SOFT=["Water & soda","Coffee & tea","Juices, shakes, lemonade","Mocktails"];
-      const grp=t=>SOFT.includes(t)?1:t==="Other"?2:0;
-      ["Alcohol","No alcohol","Other"].forEach((h,n)=>{
-        if(!secs.some(sc=>grp(sc.t)===n))return;
-        g.append(el("div",{class:"grp",text:h}));
-        secs.forEach((sc,i)=>{if(grp(sc.t)===n)tile(sc,i)});
+    else if(state.grp===null){
+      DRINK_GRPS.forEach(([h,ic],n)=>{
+        const mine=secs.map((sc,i)=>i).filter(i=>drinkGrp(secs[i].t)===n);if(!mine.length)return;
+        const cnt=mine.reduce((a,i)=>a+secs[i].items.reduce((x,it)=>x+qtyOf(it[0]),0),0);
+        g.append(el("div",{class:"tile",onclick:()=>{if(n===2)state.sec=mine[0];else state.grp=n;renderTabs();renderMenu();window.scrollTo(0,0)}},el("b",{text:ic}),el("span",{text:h+(cnt?"  ("+cnt+")":"")})));
       });
+    }else{
+      list.append(el("div",{class:"backbar"},el("button",{text:"← Back",onclick:()=>{state.grp=null;renderTabs();renderMenu();window.scrollTo(0,0)}}),el("span",{text:DRINK_GRPS[state.grp][0]})));
+      secs.forEach((sc,i)=>{if(drinkGrp(sc.t)===state.grp)tile(sc,i)});
     }
     list.append(g);return}
-  if(!q&&state.sec>=0)list.append(el("div",{class:"backbar"},el("button",{text:"← Back",onclick:()=>{state.sec=-1;renderMenu();window.scrollTo(0,0)}}),el("span",{text:MENU[state.cat].secs[state.sec].t.replace(/ \(.*\)$/,"")})));
+  if(!q&&state.sec>=0)list.append(el("div",{class:"backbar"},el("button",{text:"← Back",onclick:()=>{state.sec=-1;renderTabs();renderMenu();window.scrollTo(0,0)}}),el("span",{text:MENU[state.cat].secs[state.sec].t.replace(/ \(.*\)$/,"")})));
   for(const c of cats){for(const [si,s] of c.secs.entries()){
     if(!q&&state.sec>=0&&si!==state.sec)continue;
     const items=s.items.filter(it=>!q||it[0].toLowerCase().includes(q)||s.t.toLowerCase().includes(q));
