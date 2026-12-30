@@ -423,7 +423,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-30-80",LATE_MIN=15;
+const VER="2026-12-30-81",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
@@ -904,7 +904,8 @@ function marimba(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.18,i<3?.5:.9))}
 function loud(kind){
   if(!audioCtx)return;
   try{
-    marimba();
+    if(kind==="cancel"){for(let i=0;i<4;i++){tone(520,i*.5,.22);tone(330,i*.5+.24,.24)}}
+    else{marimba()}
   }catch(e){}
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
 }
