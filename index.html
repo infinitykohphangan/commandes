@@ -423,7 +423,7 @@ MENU.forEach(c=>c.secs.forEach(s=>{if(!s.t.startsWith("Gourmet burgers"))return;
 const BASE=MENU.map(c=>c.secs.map(sc=>({t:sc.t,items:sc.items.map(it=>it.slice())})));
 const fmt=n=>n==null?"—":Number(n).toLocaleString("en-US")+" ฿";
 const store={get(k){try{return localStorage.getItem(k)||""}catch(e){return""}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
-const VER="2026-12-29-78",LATE_MIN=15;
+const VER="2026-12-30-79",LATE_MIN=15;
 let soldSet=new Set(),menuEdits={prices:{},hidden:[],added:[]},menuStamp="",prevSt=new Map();
 const state={mode:"waiter",station:"all",kcat:"all",cat:0,sec:-1,grp:null,q:"",cart:[],db:null,sending:false};
 
@@ -897,17 +897,15 @@ function ensureAudio(){try{audioCtx=audioCtx||new (window.AudioContext||window.w
 addEventListener("pointerdown",()=>{ensureAudio();setTimeout(checkReady,50)});
 const autoSound=()=>{ensureAudio();if(audioCtx)audioCtx.onstatechange=()=>{$("snd").style.display=audioCtx.state==="running"?"none":"block"}};
 autoSound();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")autoSound()});
-function tone(f,t,d,type){const o=audioCtx.createOscillator(),g=audioCtx.createGain(),c=audioCtx.createDynamicsCompressor();o.type=type||"square";o.frequency.value=f;const T=audioCtx.currentTime+t;g.gain.setValueAtTime(1,T);g.gain.setValueAtTime(1,T+d*.8);g.gain.linearRampToValueAtTime(0,T+d);o.connect(g);g.connect(c);c.connect(audioCtx.destination);o.start(T);o.stop(T+d+.02)}
-// Christmas sounds (Jingle Bells): [frequency, length in beats]
-const E=1319,G=1568,C=1047,D=1175;
-const JINGLE=[[E,1],[E,1],[E,2],[E,1],[E,1],[E,2],[E,1],[G,1],[C,1.5],[D,.5],[E,3]];
-function song(notes,beat){let t=0;for(const [f,n] of notes){tone(f,t,n*beat*.85);t+=n*beat}}
+// soft marimba sound: a sine note plus a light 4th harmonic, quick attack, natural fade
+function tone(f,t,d){const T=audioCtx.currentTime+t,c=audioCtx.createDynamicsCompressor();c.connect(audioCtx.destination);
+  [[1,1],[4,.2]].forEach(([m,a])=>{const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.type="sine";o.frequency.value=f*m;g.gain.setValueAtTime(0,T);g.gain.linearRampToValueAtTime(a,T+.015);g.gain.exponentialRampToValueAtTime(a*.05,T+d);g.gain.linearRampToValueAtTime(0,T+d+.04);o.connect(g);g.connect(c);o.start(T);o.stop(T+d+.06)})}
+function marimba(){[523,659,784,1047].forEach((f,i)=>tone(f,i*.18,i<3?.5:.9))}
 function loud(kind){
   if(!audioCtx)return;
   try{
     if(kind==="cancel"){for(let i=0;i<4;i++){tone(520,i*.5,.22);tone(330,i*.5+.24,.24)}}
-    else if(kind==="ready"){song(JINGLE.slice(0,6),.14)}
-    else{song(JINGLE,.16)}
+    else{marimba()}
   }catch(e){}
   try{navigator.vibrate&&navigator.vibrate([400,150,400,150,400])}catch(e){}
 }
