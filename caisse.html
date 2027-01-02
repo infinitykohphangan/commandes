@@ -48,6 +48,14 @@ aside h2{margin:0 0 8px;font-size:22px}
 .ticket{background:#fff;color:#000;font-family:ui-monospace,Consolas,monospace;font-size:14px;padding:12px;border:1px solid #ccc}
 .ticket .l{border:0;padding:2px 0}.ticket h3{text-align:center;margin:0 0 4px;font-size:16px}
 .box input{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.tiles button{min-height:62px;padding:6px;font-size:15px;line-height:1.2}
+.tiles small{display:block;color:var(--mute);font-weight:400}
+.cats{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.cats button.on,.box button.on{background:#0f766e;color:#fff}
+.box .opt{width:100%;margin-top:6px;text-align:left}
+.ticket .inf{text-align:center;font-size:64px;line-height:.9}
+.ticket .c{text-align:center}
 /* laptop: everything fits on one screen, no page scrolling */
 @media (min-width:761px){
  body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
@@ -75,6 +83,7 @@ aside h2{margin:0 0 8px;font-size:22px}
   <aside id="side"></aside>
 </main>
 <div class="ov" id="ovBill"><div class="box"><div class="ticket" id="ticket"></div><button class="big" id="btnClose">Close</button></div></div>
+<div class="ov" id="ovItem"><div class="box" id="shItem"></div></div>
 <div class="ov" id="ovLogin"><form class="box" id="lgForm"><h2 style="margin:0">Cashier log in</h2><input id="lgUser" placeholder="Username" autocomplete="username"><input id="lgPass" type="password" placeholder="Password" autocomplete="current-password"><button class="big">Log in</button><p class="mute" id="lgMsg"></p></form></div>
 <script>
 "use strict";
@@ -148,8 +157,10 @@ function tableBtn(no,st,style){
 }
 function draw(){
   const st=state();
-  $("zones").replaceChildren(...["Grid",...Object.keys(PLANS)].map(z=>el("button",{class:z===zone?"on":"",text:z,onclick:()=>{zone=z;draw()}})));
-  if(zone==="Grid")$("view").replaceChildren(el("div",{class:"grid"},Array.from({length:94},(_,i)=>tableBtn(i+1,st))));
+  $("zones").replaceChildren(...["Grid",...Object.keys(PLANS),SALE].map(z=>el("button",{class:z===zone?"on":"",text:z,onclick:()=>{if((z===SALE)!==(zone===SALE)){sel="";pay=""}zone=z;draw()}})));
+  const keep=$("view").scrollTop;
+  if(zone===SALE)drawMenu();
+  else if(zone==="Grid")$("view").replaceChildren(el("div",{class:"grid"},Array.from({length:94},(_,i)=>tableBtn(i+1,st))));
   else{const p=PLANS[zone];$("view").replaceChildren(el("div",{class:"plan"},
     p.deco.map(([n,x,y,w,h,r])=>el("div",{class:"deco",text:n,style:`left:${x}%;top:${y}%;width:${w}%;height:${h}%;border-radius:${r||"8px"}`})),
     p.t.map(([n,x,y])=>tableBtn(n,st,`left:${x}%;top:${y}%`))))}
@@ -157,7 +168,8 @@ function draw(){
   const shown=zone==="Grid"?Array.from({length:94},(_,i)=>String(i+1)):PLAN_NOS;
   const other=Object.keys(st).filter(k=>!shown.includes(k));
   $("others").replaceChildren(...(other.length?[el("b",{text:"Other open:"}),...other.map(k=>tableBtn(st[k].label,st))]:[]));
-  drawSide(st);
+  $("view").scrollTop=keep;
+  zone===SALE?drawSale():drawSide(st);
 }
 function drawSide(st){
   const side=$("side"),s=st[sel];
@@ -175,16 +187,109 @@ function drawSide(st){
       marks[sel]={sig:sig(s.list),paid:pay};saveMarks();sel="";pay="";draw()}}));
   list.scrollTop=top;
 }
+function showTicket(where,lines,sum,paid){
+  const d=new Date(),part=o=>new Intl.DateTimeFormat("en-GB",Object.assign({timeZone:"Asia/Bangkok"},o)).format(d);
+  const when=part({weekday:"short"})+" "+part({day:"2-digit"})+part({month:"short"})+part({year:"2-digit"})+" "+part({hour:"2-digit",minute:"2-digit",hour12:false});
+  const money=n=>Number(n).toFixed(2),row=(a,b,st)=>el("div",{class:"l",style:st||""},el("span",{text:a}),el("span",{text:b}));
+  $("ticket").replaceChildren(el("div",{class:"inf",text:"∞"}),el("h3",{text:"INFINITY BEACH CLUB"}),
+    ...["17/3 Moo4 TB Ban Tai Koh Phangan","84280 Surat Thani Thailand","Tel : +66 6 23 23 33 57"].map(t=>el("div",{class:"c",text:t})),
+    el("div",{text:"TEST · "+where}),el("div",{style:"font-weight:700",text:when}),el("div",{text:"Cashier Big Fish"}),el("hr"),
+    ...lines.map(r=>row(r.qty+" "+r.name+(r.opt?" ("+r.opt+")":""),r.price==null?"?":money(r.price*r.qty))),
+    row("Tot Baht",money(sum),"font-weight:700;font-size:18px"),paid?el("div",{text:"Paid by "+paid}):"",
+    el("div",{style:"margin-top:8px",text:"Contact : info@infinitykohphangan.com"}),el("div",{text:"Net Prices - All Taxes included"}));
+  $("ovBill").classList.add("show");
+}
 function showBill(s,lines,sum){
-  $("ticket").replaceChildren(el("h3",{text:"INFINITY BEACH CLUB"}),
-    el("div",{style:"text-align:center",text:new Date().toLocaleString("en-GB",{timeZone:"Asia/Bangkok",dateStyle:"medium",timeStyle:"short"})}),
-    el("div",{text:(/^direct/i.test(sel)?"Direct table":"Table "+sel)}),el("hr"),
-    ...lines.map(r=>el("div",{class:"l"},el("span",{text:r.qty+" "+r.name}),el("span",{text:r.price==null?"?":fmt(r.price*r.qty)}))),
-    el("hr"),el("div",{class:"l",style:"font-weight:700;font-size:18px"},el("span",{text:"TOTAL"}),el("span",{text:fmt(sum)})));
-  marks[sel]={sig:sig(s.list),billed:true};saveMarks();$("ovBill").classList.add("show");draw();
+  showTicket(/^direct/i.test(sel)?"Direct table":"Table "+sel,lines,sum);
+  marks[sel]={sig:sig(s.list),billed:true};saveMarks();draw();
+}
+
+/* ---------- counter sale: the menu of the waiter app, nothing is saved ---------- */
+const SALE="🍺 Counter sale";
+let MENU=null,soldOut=new Set(),cart=[],cat="drinks",sec=null;
+async function loadMenu(supa){
+  try{
+    const src=await (await fetch("index.html",{cache:"no-store"})).text();
+    const a=src.indexOf("const SP="),b=src.indexOf("const BASE=MENU");
+    if(a<0||b<a)throw new Error("menu not found");
+    const menu=new Function(src.slice(a,b)+";return MENU")();
+    if(supa){ // sold out dishes and the manager's price changes
+      const [x,y]=await Promise.all([supa.from("sold_out").select("name"),supa.from("menu_edits").select("data").eq("id",1).maybeSingle()]);
+      if(x.error||y.error)throw new Error("menu changes not loaded");
+      soldOut=new Set(x.data.map(r=>r.name));
+      const ed=(y.data&&y.data.data)||{},hid=new Set(ed.hidden||[]),pr=ed.prices||{};
+      menu.forEach(c=>c.secs.forEach(sc=>{sc.items=sc.items.filter(it=>!hid.has(it[0]));sc.items.forEach(it=>{if(pr[it[0]]!=null&&it[2]==null)it[1]=Number(pr[it[0]])})}));
+      (ed.added||[]).forEach(n=>{const c=menu.find(m=>m.id===n.cat);if(!c)return;let sc=c.secs.find(q=>q.t===n.sec);if(!sc){sc={t:n.sec,items:[]};c.secs.push(sc)}sc.items.push([n.name,Number(n.price)])});
+    }
+    MENU=menu;draw();
+  }catch(e){msg("The menu could not be loaded. Reload the page.")}
+}
+function drawMenu(){
+  const v=$("view");
+  if(!MENU){v.replaceChildren(el("p",{class:"mute",text:"Loading the menu…"}));return}
+  const c=MENU.find(m=>m.id===cat)||MENU[0],s=c.secs.find(x=>x.t===sec);
+  const cats=el("div",{class:"cats"},[...MENU].sort((a,b)=>(b.id==="drinks")-(a.id==="drinks")).map(m=>el("button",{class:m===c?"on":"",text:m.name,onclick:()=>{cat=m.id;sec=null;$("view").scrollTop=0;draw()}})),
+    s?el("button",{text:"← Back",onclick:()=>{sec=null;draw()}}):null);
+  const tiles=s?s.items.filter(it=>!soldOut.has(it[0])).map(it=>{
+      const pr=it[1]!=null?fmt(it[1]):it[2]?"from "+fmt(Math.min(...it[2].map(x=>x[1]).filter(x=>x!=null))):"price ?";
+      return el("button",{onclick:()=>pick(c,it),...(it[1]==null&&!it[2]?{disabled:""}:{})},it[0],el("small",{text:pr}))})
+    :c.secs.filter(x=>x.items.length).map(x=>el("button",{text:x.t.replace(/ \(.*\)$/,""),onclick:()=>{sec=x.t;$("view").scrollTop=0;draw()}}));
+  v.replaceChildren(cats,el("div",{class:"tiles"},tiles));
+}
+const SPIRITS=["Rum","Vodka","Gin","Tequila","Whisky"],MIX=["Fresh fruit juice","Fresh fruit shake","Milkshake","Yogurt Shake"];
+function mixersFor(c,it){ // same mixers and prices as the waiter app
+  const own=c.secs.find(s=>s.items.includes(it));
+  if(c.id!=="drinks"||!own||!SPIRITS.includes(own.t)||it[0].includes("6L"))return[];
+  const out=[];
+  c.secs.forEach(s=>{
+    if(s.t==="Water & soda")s.items.forEach(x=>{if(!["Mineral water","Big Bottle Water","Evian","Perrier","San Pellegrino 50cl"].includes(x[0])&&!soldOut.has(x[0]))out.push({n:x[0],p:x[1]})});
+    if(s.t.startsWith("Juices")&&!soldOut.has("Fruit juice"))s.items.forEach(x=>{if(x[0]==="Fruit juice")(x[3]||[]).forEach(f=>out.push({n:f+" juice",p:50}))});
+  });
+  return out;
+}
+function addToCart(name,opt,price){
+  const l=cart.find(x=>x.name===name&&x.opt===opt&&x.price===price);
+  l?l.qty++:cart.push({name,opt,price,qty:1});pay="";draw();
+}
+function pick(c,it){
+  const multi=MIX.includes(it[0]),mixers=mixersFor(c,it),groups=multi?[]:[it[3],it[4]].filter(Boolean);
+  const extras=(it[5]||[]).map(n=>c.secs.flatMap(s=>s.items).find(x=>x[0]===n)).filter(Boolean);
+  if(!it[2]&&!it[3]&&!mixers.length){addToCart(it[0],"",it[1]);return}
+  let vi=-1,mix=-1;const chosen=groups.map(()=>-1),ticked=new Set(),fruits=new Set(),sh=$("shItem");
+  const opt=(on,text,click)=>el("button",{class:"opt"+(on?" on":""),text,onclick:()=>{const y=sh.scrollTop;click();show();sh.scrollTop=y}});
+  const show=()=>{
+    const parts=[el("h2",{style:"margin:0",text:it[0]})];
+    if(it[2])parts.push(el("b",{text:"Choose"}),...it[2].map((v,i)=>opt(i===vi,v[0]+" — "+fmt(v[1]),()=>vi=i)));
+    if(multi)parts.push(el("b",{text:"Fruits (2 included, +20 ฿ per extra fruit)"}),...it[3].map(f=>opt(fruits.has(f),f,()=>fruits.has(f)?fruits.delete(f):fruits.add(f))));
+    groups.forEach((g,n)=>parts.push(el("b",{text:(g.title||"Option")+(g.req?" (required)":"")}),...g.map((o,i)=>opt(chosen[n]===i,o,()=>chosen[n]=chosen[n]===i?-1:i))));
+    if(extras.length)parts.push(el("b",{text:"Extras"}),...extras.map(x=>opt(ticked.has(x),x[0]+" +"+fmt(x[1]),()=>ticked.has(x)?ticked.delete(x):ticked.add(x))));
+    if(mixers.length&&!(it[2]&&vi===1))parts.push(el("b",{text:"Mixer"}),...mixers.map((m,i)=>opt(mix===i,m.n+" +"+fmt(m.p),()=>mix=mix===i?-1:i)));
+    const add=el("button",{class:"big",text:"Add",onclick:()=>{
+      if((it[2]&&vi<0)||(multi&&!fruits.size)||groups.some((g,n)=>g.req&&chosen[n]<0))return;
+      const v=it[2]?it[2][vi]:null,m=mix>=0&&!(it[2]&&vi===1)?mixers[mix]:null;
+      let price=v?v[1]:it[1];if(multi)price+=Math.max(0,fruits.size-2)*20;
+      const o=[v&&v[0]!=="No extra"?v[0]:"",[...fruits].join(" + "),...groups.map((g,n)=>chosen[n]>=0?g[chosen[n]]:"")];
+      ticked.forEach(x=>{price+=x[1];o.push("+ "+x[0])});if(m){price+=m.p;o.push("+ "+m.n)}
+      $("ovItem").classList.remove("show");addToCart(it[0],o.filter(Boolean).join(" · "),price)}});
+    if((it[2]&&vi<0)||(multi&&!fruits.size)||groups.some((g,n)=>g.req&&chosen[n]<0))add.disabled=true;
+    sh.replaceChildren(...parts,add,el("button",{class:"big",text:"Cancel",onclick:()=>$("ovItem").classList.remove("show")}));
+  };
+  show();sh.scrollTop=0;$("ovItem").classList.add("show");
+}
+function drawSale(){
+  const side=$("side"),sum=cart.reduce((t,l)=>t+l.price*l.qty,0),top=side.querySelector(".lines")?.scrollTop||0;
+  if(!cart.length){side.replaceChildren(el("h2",{text:"Counter sale"}),el("p",{class:"mute",text:"Touch a drink or a dish."}));return}
+  const list=el("div",{class:"lines"},cart.map((l,i)=>el("div",{class:"l"},el("span",{},l.qty+" "+l.name,l.opt?el("small",{text:l.opt}):null),
+    el("span",{},fmt(l.price*l.qty)+" ",el("button",{style:"padding:2px 10px",text:"−",onclick:()=>{if(--l.qty<1)cart.splice(i,1);pay="";draw()}})))));
+  side.replaceChildren(el("h2",{text:"Counter sale"}),list,
+    el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{text:fmt(sum)})),
+    el("div",{class:"row"},["Cash","Scan","Card"].map(p=>el("button",{class:pay===p?"on":"",text:p,onclick:()=>{pay=p;draw()}}))),
+    el("button",{class:"big",text:pay?"OK – paid by "+pay+" (test)":"Choose Cash, Scan or Card",...(pay?{}:{disabled:""}),onclick:()=>{
+      showTicket("Counter",cart,sum,pay);cart=[];pay="";draw()}}));
+  list.scrollTop=top;
 }
 $("btnClose").onclick=()=>$("ovBill").classList.remove("show");
-$("btnReset").onclick=()=>{marks={};saveMarks();sel="";pay="";draw()};
+$("btnReset").onclick=()=>{marks={};saveMarks();sel="";pay="";cart=[];draw()};
 
 /* ---------- data (read only) ---------- */
 function demo(){
@@ -193,7 +298,7 @@ function demo(){
   bills=[{table_no:"10",created_at:now,done_at:null}];
   draw();
 }
-if(DEMO)demo();else{
+if(DEMO){demo();loadMenu()}else{
   const SUPA=supabase.createClient("https://adjiuhrqcnyjplcuxjre.supabase.co","sb_publishable_KmFExiyvz05rV90nfoc_LQ_UFkdIhJO");
   let timer=null;
   const pull=async()=>{
@@ -210,6 +315,7 @@ if(DEMO)demo();else{
     const {data:me}=await SUPA.from("staff").select("*").eq("id",session.user.id).maybeSingle();
     if(!me||!me.active||!(me.is_admin||me.position==="cashier")){msg("This screen is for the cashier and the manager only.");return}
     $("ovLogin").classList.remove("show");
+    if(!MENU)loadMenu(SUPA);
     await pull();clearInterval(timer);timer=setInterval(pull,6000);
   };
   $("lgForm").onsubmit=async e=>{
