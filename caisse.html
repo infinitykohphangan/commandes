@@ -30,7 +30,8 @@ main{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:12
 .t.billed{background:#92400e;border-color:#78350f;color:#fff}
 .t.sel{outline:4px solid #2563eb;outline-offset:1px}
 .deco{position:absolute;display:flex;align-items:center;justify-content:center;background:#f9a8d4;color:#831843;font-weight:700;border-radius:8px}
-#others{margin-top:10px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+#others:not(:empty){margin-bottom:8px}
+#others{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 aside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;align-self:start;position:sticky;top:8px}
 aside h2{margin:0 0 8px;font-size:22px}
 .l{display:flex;gap:8px;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--line)}
@@ -47,6 +48,22 @@ aside h2{margin:0 0 8px;font-size:22px}
 .ticket{background:#fff;color:#000;font-family:ui-monospace,Consolas,monospace;font-size:14px;padding:12px;border:1px solid #ccc}
 .ticket .l{border:0;padding:2px 0}.ticket h3{text-align:center;margin:0 0 4px;font-size:16px}
 .box input{width:100%;padding:12px;margin:6px 0;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+/* laptop: everything fits on one screen, no page scrolling */
+@media (min-width:761px){
+ body{height:100vh;display:flex;flex-direction:column;overflow:hidden}
+ header{padding:6px 14px}.test{padding:3px 10px;font-size:13px}
+ main{flex:1;min-height:0;grid-template-rows:minmax(0,1fr);padding:8px 12px;grid-template-columns:minmax(0,1fr) minmax(280px,340px)}
+ section{display:flex;flex-direction:column;min-height:0}
+ #view{flex:1;min-height:0;overflow:auto}
+ .plan{aspect-ratio:auto;height:100%;min-height:340px}
+ aside{position:static;display:flex;flex-direction:column;max-height:100%;overflow:auto;padding:10px 12px}
+ aside>*{flex:none}
+ aside>.lines{flex:0 1 auto;min-height:48px;overflow:auto}
+ aside .tot{padding:6px 0;font-size:24px}
+ aside .big{padding:10px;margin-top:6px}
+ aside .row{margin-top:6px}aside .row button{padding:10px 4px}
+}
+@media (min-width:761px) and (max-height:700px){.grid .t{min-height:44px}}
 </style>
 </head>
 <body>
@@ -54,7 +71,7 @@ aside h2{margin:0 0 8px;font-size:22px}
 <div class="test">TEST VERSION – nothing is saved or closed. Keep using DINO for real payments.</div>
 <div id="msg"></div>
 <main>
-  <section><div id="zones"></div><div id="view"></div><div id="others"></div></section>
+  <section><div id="zones"></div><div id="others"></div><div id="view"></div></section>
   <aside id="side"></aside>
 </main>
 <div class="ov" id="ovBill"><div class="box"><div class="ticket" id="ticket"></div><button class="big" id="btnClose">Close</button></div></div>
@@ -148,14 +165,15 @@ function drawSide(st){
   const title=el("h2",{text:/^direct/i.test(sel)?"Direct table":"Table "+sel});
   if(!s){side.replaceChildren(title,el("p",{class:"mute",text:"Nothing to pay."}));return}
   const lines=billLines(s.list),sum=total(lines),unknown=lines.some(r=>r.price==null);
-  side.replaceChildren(title,
-    ...lines.map(r=>el("div",{class:"l"},el("span",{},r.qty+" "+r.name,r.opt?el("small",{text:r.opt}):null),el("span",{text:r.price==null?"price ?":fmt(r.price*r.qty)}))),
+  const top=side.querySelector(".lines")?.scrollTop||0,list=el("div",{class:"lines"},lines.map(r=>el("div",{class:"l"},el("span",{},r.qty+" "+r.name,r.opt?el("small",{text:r.opt}):null),el("span",{text:r.price==null?"price ?":fmt(r.price*r.qty)}))));
+  side.replaceChildren(title,list,
     el("div",{class:"tot"},el("span",{text:"Total"}),el("span",{text:fmt(sum)})),
     unknown?el("p",{style:"color:#b91c1c;font-weight:700",text:"A dish has no price: it is not in the total."}):"",
     el("button",{class:"big",text:"🧾 Bill",onclick:()=>showBill(s,lines,sum)}),
     el("div",{class:"row"},["Cash","Scan","Card"].map(p=>el("button",{class:pay===p?"on":"",text:p,onclick:()=>{pay=p;draw()}}))),
     el("button",{class:"big",text:pay?"OK – paid by "+pay+" (test)":"Choose Cash, Scan or Card",...(pay?{}:{disabled:""}),onclick:()=>{
       marks[sel]={sig:sig(s.list),paid:pay};saveMarks();sel="";pay="";draw()}}));
+  list.scrollTop=top;
 }
 function showBill(s,lines,sum){
   $("ticket").replaceChildren(el("h3",{text:"INFINITY BEACH CLUB"}),
